@@ -1,8 +1,23 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { HabitsService } from './habits.service';
 import { ClaimRewardResponseDto } from '../coins/dto/claim-reward.dto';
 import { CreateHabitDto } from './dto/create-habit.dto';
+import { HabitStreakResponseDto } from './dto/habit-streak.dto';
 import { UpdateHabitDto } from './dto/update-habit.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../common/interfaces/authenticated-user.interface';
@@ -31,6 +46,23 @@ export class HabitsController {
   @Get(':id')
   findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.habitsService.findOneOrThrow(user.id, id);
+  }
+
+  @Get(':id/streak')
+  @ApiOperation({
+    summary: 'Current and longest streak of one habit',
+    description:
+      'Counts only the days the habit is due (`daily`, `weekdays`, `weekends`) from the day it was ' +
+      'created, up to 365 days back, in UTC. A due day left undone breaks the streak; an unfinished ' +
+      'today does not. Works for inactive habits too. 404 when the habit does not exist or belongs ' +
+      'to someone else.',
+  })
+  @ApiOkResponse({ type: HabitStreakResponseDto })
+  getStreak(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ): Promise<HabitStreakResponseDto> {
+    return this.habitsService.getStreak(user.id, id);
   }
 
   @Patch(':id')

@@ -69,7 +69,7 @@ Decided with the product owner, encoded in `computeStreaks`:
 - **Skips never break a streak** and never extend it. A user with weekday-only habits keeps their streak over the weekend.
 - **`currentStreak`** walks backwards from today. If today is currently a miss it is stepped over rather than treated as a break — otherwise every user would read 0 until they finished the day. A completed today does count.
 - **`longestStreak`** is the longest run of hits inside the lookback window.
-- Both look back `STREAK_LOOKBACK_DAYS` (365), **independent of `range`**. A 30-day streak must still be reportable while the user is on the 7-day view.
+- Both look back `STREAK_LOOKBACK_DAYS` (365, exported from `habit-schedule.ts` and shared with `GET /habits/:id/streak`), **independent of `range`**. A 30-day streak must still be reportable while the user is on the 7-day view.
 
 ## Shared schedule helper
 
@@ -82,6 +82,7 @@ Decided with the product owner, encoded in `computeStreaks`:
 | `toUtcDateOnly(date?)` | UTC midnight — the shape Prisma `@db.Date` columns compare against |
 | `toIsoDate(day)` | `YYYY-MM-DD` wire format |
 | `addDays`, `startOfUtcMonth`, `eachDay` | range construction |
+| `STREAK_LOOKBACK_DAYS` | 365 — how far back both streak calculations look |
 
 `HabitsService` was refactored to import `FREQUENCIES_BY_WEEKDAY` and `toUtcDateOnly` from here instead of keeping private copies. Two copies of the weekday table is exactly how "today" on the home screen and "today" on the progress chart drift apart.
 

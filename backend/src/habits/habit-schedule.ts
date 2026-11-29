@@ -18,6 +18,15 @@ export const FREQUENCIES_BY_WEEKDAY: Record<number, HabitFrequency[]> = {
   6: [HabitFrequency.daily, HabitFrequency.weekends], // Saturday
 };
 
+/**
+ * How far back streaks are allowed to reach, in days including today.
+ * Deliberately larger than any chart range: a 30-day streak must still be
+ * reportable while the user is looking at the 7-day view.
+ *
+ * Shared by `/progress` and `/habits/:id/streak` so both stop at the same day.
+ */
+export const STREAK_LOOKBACK_DAYS = 365;
+
 /** True when a habit with `frequency` is due on `day` (weekday read in UTC). */
 export function isScheduledOn(frequency: HabitFrequency, day: Date): boolean {
   return FREQUENCIES_BY_WEEKDAY[day.getUTCDay()].includes(frequency);
@@ -41,7 +50,11 @@ export function toIsoDate(day: Date): string {
 /** `day` shifted by whole days, still at UTC midnight. */
 export function addDays(day: Date, amount: number): Date {
   return new Date(
-    Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + amount),
+    Date.UTC(
+      day.getUTCFullYear(),
+      day.getUTCMonth(),
+      day.getUTCDate() + amount,
+    ),
   );
 }
 

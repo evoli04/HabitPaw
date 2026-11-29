@@ -8,9 +8,11 @@
 |---|---|
 | `habits.module.ts` | declares `HabitsController`, provides/exports `HabitsService`. Relies on the global `PrismaModule` — no explicit import needed. Imports `CoinsModule` for reward payouts. |
 | `habit-schedule.ts` | shared calendar helpers (`FREQUENCIES_BY_WEEKDAY`, `isScheduledOn`, `toUtcDateOnly`, …) — also used by `ProgressService`, see [progress.md](progress.md) |
+| `habit-streak.ts` | `computeHabitStreak` — pure per-habit streak maths behind `GET /habits/:id/streak` |
 | `habits.controller.ts` | routes below. `@ApiTags('habits')`, `@ApiBearerAuth('access-token')`. |
 | `habits.service.ts` | business logic, ownership checks, date handling |
 | `dto/create-habit.dto.ts` | `title` (≤100, required), `description?` (≤500), `frequency?` (`HabitFrequency`, default `daily`), `reminderTime?` (`HH:mm`, regex-validated) |
+| `dto/habit-streak.dto.ts` | `HabitStreakResponseDto` — `habitId`, `currentStreak`, `longestStreak`, `lastCompletedOn` |
 | `dto/update-habit.dto.ts` | `PartialType(CreateHabitDto)` from `@nestjs/swagger` — same fields, all optional, Swagger schema stays in sync with validators |
 
 ## Routes
@@ -23,6 +25,7 @@ Base path `/api/habits`. All require `Authorization: Bearer <token>`.
 | `POST` | `/habits` | `create` | body: `CreateHabitDto` |
 | `GET` | `/habits/today` | `getToday` | declared before `:id` so it isn't swallowed by the param route |
 | `GET` | `/habits/:id` | `findOne` | 404 if missing or not owned by caller |
+| `GET` | `/habits/:id/streak` | `getStreak` | per-habit streak, 404 like `findOne`. Inactive habits included |
 | `PATCH` | `/habits/:id` | `update` | body: `UpdateHabitDto` |
 | `DELETE` | `/habits/:id` | `remove` | 204 |
 | `POST` | `/habits/:id/complete` | `complete` | idempotent insert of today's completion (one raw SQL statement) |
@@ -39,3 +42,4 @@ Base path `/api/habits`. All require `Authorization: Bearer <token>`.
 - **`getTodayForUser`**: filters active habits whose `frequency` matches today's weekday (`daily` always; `weekdays` Mon–Fri; `weekends` Sat/Sun), includes today's completion row, and maps to a response shape with a computed `completedToday: boolean`.
 - **`claimReward` checks in order**: ownership via `findOneOrThrow` (a wrong id must look like a 404, not reveal that the habit exists), then that a `HabitCompletion` row exists for today (400 if not), then delegates the payout to `CoinsService.awardHabitReward`. The habits module owns "did you earn it"; the coins module owns "how much and has it been paid".
 - **Weekday table is no longer local.** `FREQUENCIES_BY_WEEKDAY` moved to `habit-schedule.ts` when the progress module needed the same "was this due that day?" answer. Two copies is how the home screen and the progress chart drift apart.
+- **`getStreak` follows the `/progress` streak rules, per habit.** A day is a hit when the habit was due and completed, a miss when it was due and not completed, and a skip when it was not due (`weekdays` on a weekend, `weekends` on a weekday) or the habit did not exist yet (`createdAt` day onward counts). An unfinished today is stepped over, not a break. Looks back `STREAK_LOOKBACK_DAYS` (365). `lastCompletedOn` is the latest completion in that window, due day or not. One `findFirst({ id, userId })` with the completions in a relation select; no `isActive` filter.

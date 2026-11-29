@@ -9,7 +9,15 @@ import { CoinsService } from '../coins/coins.service';
 import { ClaimRewardResponseDto } from '../coins/dto/claim-reward.dto';
 import { CreateHabitDto } from './dto/create-habit.dto';
 import { UpdateHabitDto } from './dto/update-habit.dto';
-import { FREQUENCIES_BY_WEEKDAY, toUtcDateOnly } from './habit-schedule';
+import { HabitStreakResponseDto } from './dto/habit-streak.dto';
+import {
+  addDays,
+  FREQUENCIES_BY_WEEKDAY,
+  STREAK_LOOKBACK_DAYS,
+  toIsoDate,
+  toUtcDateOnly,
+} from './habit-schedule';
+import { computeHabitStreak } from './habit-streak';
 
 function toTimeDate(value?: string): Date | undefined {
   if (!value) return undefined;
@@ -217,8 +225,62 @@ export class HabitsService {
     if (!owned) throw new NotFoundException('Habit not found');
   }
 
+  /**
+   * Current and longest streak of one habit, counted over the days it was due.
+   *
+   * Ownership is in the `where`, like `findOneOrThrow`: an unknown id and
+   * someone else's habit are the same 404. No `isActive` filter — a paused
+   * habit still has a history worth showing. The completions come back through
+   * the relation select, so this is one Prisma call, as in `claimReward`.
+   */
+  async getStreak(userId: string, id: string): Promise<HabitStreakResponseDto> {
+    const today = todayDateOnly();
+    const from = addDays(today, -(STREAK_LOOKBACK_DAYS - 1));
+
+    const habit = await this.prisma.habit.findFirst({
+      where: { id, userId },
+      select: {
+        id: true,
+        frequency: true,
+        createdAt: true,
+        completions: {
+          where: { completionDate: { gte: from, lte: today } },
+          select: { completionDate: true },
+        },
+      },
+    });
+    if (!habit) throw new NotFoundException('Habit not found');
+
+    const completedOn = new Set(
+      habit.completions.map(({ completionDate }) => toIsoDate(completionDate)),
+    );
+    const { current, longest } = computeHabitStreak({
+      frequency: habit.frequency,
+      bornOn: toUtcDateOnly(habit.createdAt),
+      completedOn,
+      from,
+      to: today,
+    });
+
+    // `YYYY-MM-DD` strings sort the same way as the dates they spell.
+    let lastCompletedOn: string | null = null;
+    for (const day of completedOn) {
+      if (lastCompletedOn === null || day > lastCompletedOn) {
+        lastCompletedOn = day;
+      }
+    }
+
+    return {
+      habitId: habit.id,
+      currentStreak: current,
+      longestStreak: longest,
+      lastCompletedOn,
+    };
+  }
+
   async getTodayForUser(userId: string) {
-    const applicableFrequencies = FREQUENCIES_BY_WEEKDAY[new Date().getUTCDay()];
+    const applicableFrequencies =
+      FREQUENCIES_BY_WEEKDAY[new Date().getUTCDay()];
     const completionDate = todayDateOnly();
 
     // A filtered `_count` compiles into the same SELECT (LEFT JOIN on a
@@ -226,7 +288,11 @@ export class HabitsService {
     // `userId` in the relation filter keeps that subquery on the
     // [userId, completionDate] index instead of every user's completions.
     const habits = await this.prisma.habit.findMany({
-      where: { userId, isActive: true, frequency: { in: applicableFrequencies } },
+      where: {
+        userId,
+        isActive: true,
+        frequency: { in: applicableFrequencies },
+      },
       select: {
         id: true,
         title: true,

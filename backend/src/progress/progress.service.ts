@@ -6,6 +6,7 @@ import {
   eachDay,
   isScheduledOn,
   startOfUtcMonth,
+  STREAK_LOOKBACK_DAYS,
   toIsoDate,
   toUtcDateOnly,
 } from '../habits/habit-schedule';
@@ -15,13 +16,6 @@ import {
   ProgressPointDto,
   ProgressResponseDto,
 } from './dto/progress-response.dto';
-
-/**
- * How far back streaks are allowed to reach. Deliberately larger than any chart
- * range: a 30-day streak must still be reportable while the user is looking at
- * the 7-day view.
- */
-const STREAK_LOOKBACK_DAYS = 365;
 
 interface DayStats {
   scheduled: number;
