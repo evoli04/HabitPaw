@@ -6,8 +6,13 @@ import { shadows } from '../../theme/shadows';
 export const createStyles = (colors) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: 'transparent' },
-    flex: { flex: 1 },
-    content: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg, gap: spacing.lg },
+    content: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      gap: spacing.md,
+    },
     hero: { alignItems: 'center', gap: spacing.xs },
     title: { ...typography.title, color: colors.textPrimary, textAlign: 'center' },
     subtitle: { ...typography.body, color: colors.textSecondary, textAlign: 'center' },
@@ -24,7 +29,7 @@ export const createStyles = (colors) =>
     noticeText: { ...typography.caption, color: colors.textPrimary, flex: 1, fontWeight: '600' },
     glassCard: {
       ...shadows.card,
-      gap: spacing.md,
+      gap: spacing.sm,
       padding: spacing.lg,
       borderRadius: radii.lg,
       backgroundColor: colors.surface,

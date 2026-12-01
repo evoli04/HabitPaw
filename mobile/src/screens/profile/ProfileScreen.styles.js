@@ -5,7 +5,7 @@ import { typography } from '../../theme/typography';
 export const createStyles = (colors) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: 'transparent' },
-    content: { flexGrow: 1, padding: spacing.lg, paddingBottom: 140, gap: spacing.lg },
+    content: { flexGrow: 1, padding: spacing.lg, gap: spacing.lg },
     hero: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.lg },
     name: { ...typography.title, color: colors.textPrimary, textAlign: 'center' },
     email: { ...typography.body, color: colors.textSecondary },

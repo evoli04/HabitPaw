@@ -1,21 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  TouchableWithoutFeedback,
-  View,
-} from 'react-native';
+import { Keyboard, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AppBackground from '../../components/common/AppBackground';
 import AppButton from '../../components/common/AppButton';
 import AppInput from '../../components/common/AppInput';
+import KeyboardAwareForm, { useKeyboardForm } from '../../components/forms/KeyboardAwareForm';
 import { useAppDialog } from '../../contexts/DialogContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { deleteAccount } from '../../services/accountService';
@@ -40,6 +33,8 @@ export default function DeleteAccountScreen() {
   const { showDialog } = useAppDialog();
   const [formError, setFormError] = useState('');
   const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
+  const keyboardForm = useKeyboardForm();
 
   const {
     control,
@@ -51,6 +46,8 @@ export default function DeleteAccountScreen() {
   });
 
   const performDelete = async (password) => {
+    if (deletingRef.current) return;
+    deletingRef.current = true;
     setFormError('');
     setDeleting(true);
     try {
@@ -58,11 +55,13 @@ export default function DeleteAccountScreen() {
     } catch (error) {
       setFormError(getContextualErrorMessage(error, 'deleteAccount'));
     } finally {
+      deletingRef.current = false;
       setDeleting(false);
     }
   };
 
   const confirmDelete = ({ password }) => {
+    if (deletingRef.current) return;
     Keyboard.dismiss();
     showDialog({
       title: 'Hesabını kalıcı olarak sil?',
@@ -82,65 +81,66 @@ export default function DeleteAccountScreen() {
   return (
     <AppBackground>
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-              <View accessibilityRole="alert" style={styles.dangerCard}>
-                <Ionicons name="warning-outline" size={24} color={colors.danger} />
-                <View style={styles.infoCopy}>
-                  <Text style={styles.dangerTitle}>Bu işlem geri alınamaz</Text>
-                  <Text style={styles.infoText}>
-                    Hesabını sildiğinde verilerin hemen kaldırılır ve kurtarılamaz. İstersen önce "Verilerimi indir" ekranından yedeğini alabilirsin.
-                  </Text>
-                </View>
-              </View>
+        <KeyboardAwareForm form={keyboardForm} contentContainerStyle={styles.content}>
+          <View accessibilityRole="alert" style={styles.dangerCard}>
+            <Ionicons name="warning-outline" size={24} color={colors.danger} />
+            <View style={styles.infoCopy}>
+              <Text style={styles.dangerTitle}>Bu işlem geri alınamaz</Text>
+              <Text style={styles.infoText}>
+                Hesabını sildiğinde verilerin hemen kaldırılır ve kurtarılamaz. İstersen önce "Verilerimi indir" ekranından yedeğini alabilirsin.
+              </Text>
+            </View>
+          </View>
 
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Silinecek veriler</Text>
-                <View style={styles.list}>
-                  {DELETED_ITEMS.map((item) => (
-                    <View key={item} style={styles.listItem}>
-                      <Text style={styles.bullet}>•</Text>
-                      <Text style={styles.listText}>{item}</Text>
-                    </View>
-                  ))}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Silinecek veriler</Text>
+            <View style={styles.list}>
+              {DELETED_ITEMS.map((item) => (
+                <View key={item} style={styles.listItem}>
+                  <Text style={styles.bullet}>•</Text>
+                  <Text style={styles.listText}>{item}</Text>
                 </View>
-              </View>
+              ))}
+            </View>
+          </View>
 
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Şifre ile onayla</Text>
-                <Controller
-                  control={control}
-                  name="password"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <AppInput
-                      label="Mevcut şifren"
-                      placeholder="Onaylamak için şifreni gir"
-                      secureTextEntry
-                      autoComplete="password"
-                      onBlur={onBlur}
-                      onChangeText={onChange}
-                      value={value}
-                      error={errors.password?.message}
-                    />
-                  )}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Şifre ile onayla</Text>
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <AppInput
+                  {...keyboardForm.getInputProps('password', {
+                    returnKeyType: 'done',
+                    onSubmit: handleSubmit(confirmDelete),
+                  })}
+                  label="Mevcut şifren"
+                  placeholder="Onaylamak için şifreni gir"
+                  secureTextEntry
+                  autoComplete="password"
+                  onBlur={onBlur}
+                  onChangeText={onChange}
+                  value={value}
+                  error={errors.password?.message}
                 />
-                {formError ? (
-                  <Text accessibilityRole="alert" style={styles.error}>
-                    {formError}
-                  </Text>
-                ) : null}
-                <AppButton
-                  title="Hesabımı kalıcı olarak sil"
-                  variant="danger"
-                  icon="trash-outline"
-                  loading={deleting}
-                  onPress={handleSubmit(confirmDelete)}
-                />
-              </View>
-            </ScrollView>
-          </TouchableWithoutFeedback>
-        </KeyboardAvoidingView>
+              )}
+            />
+            {formError ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {formError}
+              </Text>
+            ) : null}
+            <AppButton
+              title="Hesabımı kalıcı olarak sil"
+              variant="danger"
+              icon="trash-outline"
+              loading={deleting}
+              disabled={deleting}
+              onPress={handleSubmit(confirmDelete)}
+            />
+          </View>
+        </KeyboardAwareForm>
       </SafeAreaView>
     </AppBackground>
   );

@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CatCharacter from '../../components/cat/CatCharacter';
 import CoinIcon from '../../components/coins/CoinIcon';
 import AppBackground from '../../components/common/AppBackground';
@@ -15,6 +15,7 @@ import { useAppDialog } from '../../contexts/DialogContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAuth } from '../../hooks/useAuth';
 import { getProfile } from '../../services/profileService';
+import { layout, spacing } from '../../theme/spacing';
 import { getDisplayName } from '../../utils/displayName';
 import { createStyles } from './ProfileScreen.styles';
 
@@ -40,8 +41,15 @@ export default function ProfileScreen({ navigation }) {
   const { showDialog } = useAppDialog();
   const { user, signOut } = useAuth();
   const { colors, preference, setThemePreference } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const tabOffset = Math.max(insets.bottom, 14);
+  const scrollBottomPadding = Math.max(
+    layout.tabBarHeight + tabOffset + spacing.lg,
+    tabOffset + 172,
+  );
   const [loading, setLoading] = useState(false);
+  const logoutRef = useRef(false);
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
   const profile = profileQuery.data ?? user;
   const displayName = getDisplayName(user, profileQuery.data);
@@ -57,17 +65,21 @@ export default function ProfileScreen({ navigation }) {
   const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
   const performLogout = async () => {
+    if (logoutRef.current) return;
+    logoutRef.current = true;
     setLoading(true);
     try {
       await signOut();
     } catch (error) {
       showDialog({ title: 'Çıkış yapılamadı', message: error.message, tone: 'danger' });
     } finally {
+      logoutRef.current = false;
       setLoading(false);
     }
   };
 
   const confirmLogout = () => {
+    if (logoutRef.current || loading) return;
     showDialog({
       title: 'Çıkış yapılsın mı?',
       message: 'Oturumun bu cihazdan kapatılacak ve zamanlanmış hatırlatmalar durdurulacak.',
@@ -87,7 +99,7 @@ export default function ProfileScreen({ navigation }) {
   return (
     <AppBackground>
       <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}>
           <View style={styles.hero}>
             <CatCharacter mood="happy" size="small" />
             <Text style={styles.name}>{displayName}</Text>
@@ -213,7 +225,7 @@ export default function ProfileScreen({ navigation }) {
               </View>
             ))}
           </View>
-          <AppButton title="Çıkış yap" variant="danger" loading={loading} onPress={confirmLogout} />
+          <AppButton title="Çıkış yap" variant="danger" loading={loading} disabled={loading} onPress={confirmLogout} />
           <Text style={styles.versionText}>HabitPaw Sürüm {appVersion}</Text>
         </ScrollView>
       </SafeAreaView>

@@ -1,20 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TouchableWithoutFeedback,
-  View,
-} from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AppBackground from '../../components/common/AppBackground';
 import AppButton from '../../components/common/AppButton';
 import AppInput from '../../components/common/AppInput';
 import LoadingScreen from '../../components/common/LoadingScreen';
+import KeyboardAwareForm, { useKeyboardForm } from '../../components/forms/KeyboardAwareForm';
 import { LLM_PROVIDERS, getLlmProviderSpec } from '../../constants/llmProviders';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { testConnection } from '../../services/aiService';
@@ -29,6 +21,8 @@ function maskApiKey(apiKey) {
 export default function AiSettingsScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const keyboardForm = useKeyboardForm();
+  const busyRef = useRef(false);
 
   const [loadingInitial, setLoadingInitial] = useState(true);
   const [savedConfig, setSavedConfig] = useState(null);
@@ -69,7 +63,7 @@ export default function AiSettingsScreen() {
   const busy = testing || saving || deleting;
 
   const handleSelectProvider = (nextProviderId) => {
-    if (busy || nextProviderId === provider) return;
+    if (busy || busyRef.current || nextProviderId === provider) return;
     setProvider(nextProviderId);
     setErrors({});
     setFeedback(null);
@@ -121,11 +115,13 @@ export default function AiSettingsScreen() {
   };
 
   const handleTestConnection = async () => {
+    if (busyRef.current) return;
     Keyboard.dismiss();
     setFeedback(null);
     const config = validateAndBuildConfig();
     if (!config) return;
 
+    busyRef.current = true;
     setTesting(true);
     try {
       const result = await testConnection(config);
@@ -139,16 +135,19 @@ export default function AiSettingsScreen() {
         text: error.message || 'Bağlantı testi başarısız oldu.',
       });
     } finally {
+      busyRef.current = false;
       setTesting(false);
     }
   };
 
   const handleSave = async () => {
+    if (busyRef.current) return;
     Keyboard.dismiss();
     setFeedback(null);
     const config = validateAndBuildConfig();
     if (!config) return;
 
+    busyRef.current = true;
     setSaving(true);
     try {
       const persisted = await setLlmConfig(config);
@@ -164,13 +163,16 @@ export default function AiSettingsScreen() {
         text: 'Ayarlar kaydedilirken bir sorun oluştu.',
       });
     } finally {
+      busyRef.current = false;
       setSaving(false);
     }
   };
 
   const handleDeleteKey = async () => {
+    if (busyRef.current) return;
     Keyboard.dismiss();
     setFeedback(null);
+    busyRef.current = true;
     setDeleting(true);
     try {
       await clearLlmConfig();
@@ -189,6 +191,7 @@ export default function AiSettingsScreen() {
         text: 'Kayıtlı anahtar silinemedi.',
       });
     } finally {
+      busyRef.current = false;
       setDeleting(false);
     }
   };
@@ -200,179 +203,178 @@ export default function AiSettingsScreen() {
   return (
     <AppBackground>
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-        <KeyboardAvoidingView
-          style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              contentContainerStyle={styles.content}
-            >
-              <View style={styles.noteCard}>
-                <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
-                <Text style={styles.noteText}>
-                  API anahtarın yalnızca bu cihazda saklanır ve sadece seçtiğin yapay zeka
-                  sağlayıcısına iletilmek üzere HabitPaw sunucusuna gönderilir.
-                </Text>
-              </View>
+        <KeyboardAwareForm form={keyboardForm} contentContainerStyle={styles.content}>
+          <View style={styles.noteCard}>
+            <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
+            <Text style={styles.noteText}>
+              API anahtarın yalnızca bu cihazda saklanır ve sadece seçtiğin yapay zeka
+              sağlayıcısına iletilmek üzere HabitPaw sunucusuna gönderilir.
+            </Text>
+          </View>
 
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Sağlayıcı</Text>
-                <View accessibilityRole="radiogroup" style={styles.providerGrid}>
-                  {LLM_PROVIDERS.map((item) => {
-                    const selected = item.id === provider;
-                    return (
-                      <Pressable
-                        key={item.id}
-                        accessibilityRole="radio"
-                        accessibilityLabel={item.label}
-                        accessibilityState={{ selected, checked: selected }}
-                        onPress={() => handleSelectProvider(item.id)}
-                        style={({ pressed }) => [
-                          styles.providerOption,
-                          selected && styles.providerOptionSelected,
-                          pressed && { opacity: 0.78 },
-                        ]}
-                      >
-                        <View style={[styles.radio, selected && styles.radioSelected]}>
-                          {selected ? <View style={styles.radioDot} /> : null}
-                        </View>
-                        <Text
-                          style={[
-                            styles.providerLabel,
-                            selected && styles.providerLabelSelected,
-                          ]}
-                        >
-                          {item.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-
-                <View style={styles.fieldGroup}>
-                  <AppInput
-                    label="API anahtarı"
-                    placeholder={
-                      hasSavedKeyForProvider
-                        ? `${maskedKey} (değiştirmek için yaz)`
-                        : 'API anahtarını gir'
-                    }
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    value={apiKeyInput}
-                    onChangeText={(text) => {
-                      setApiKeyInput(text);
-                      if (errors.apiKey) setErrors((prev) => ({ ...prev, apiKey: undefined }));
-                    }}
-                    error={errors.apiKey}
-                  />
-                  {hasSavedKeyForProvider ? (
-                    <View style={styles.savedKeyBadge}>
-                      <Ionicons name="key-outline" size={15} color={colors.primary} />
-                      <Text style={styles.savedKeyText}>Kayıtlı anahtar: {maskedKey}</Text>
-                    </View>
-                  ) : null}
-                </View>
-
-                <View style={styles.fieldGroup}>
-                  <AppInput
-                    label={spec.modelRequired ? 'Model (zorunlu)' : 'Model (isteğe bağlı)'}
-                    placeholder={spec.modelPlaceholder}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    value={model}
-                    onChangeText={(text) => {
-                      setModel(text);
-                      if (errors.model) setErrors((prev) => ({ ...prev, model: undefined }));
-                    }}
-                    error={errors.model}
-                  />
-                  {!spec.modelRequired && spec.defaultModel ? (
-                    <Text style={styles.helperText}>
-                      Boş bırakılırsa varsayılan olarak {spec.defaultModel} kullanılır.
-                    </Text>
-                  ) : null}
-                </View>
-
-                {spec.requiresBaseUrl ? (
-                  <AppInput
-                    label="Base URL (zorunlu)"
-                    placeholder={spec.baseUrlPlaceholder}
-                    keyboardType="url"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    value={baseUrl}
-                    onChangeText={(text) => {
-                      setBaseUrl(text);
-                      if (errors.baseUrl) setErrors((prev) => ({ ...prev, baseUrl: undefined }));
-                    }}
-                    error={errors.baseUrl}
-                  />
-                ) : null}
-              </View>
-
-              {feedback ? (
-                <View
-                  accessibilityRole="alert"
-                  style={[
-                    styles.feedbackCard,
-                    feedback.tone === 'success' ? styles.feedbackSuccess : styles.feedbackDanger,
-                  ]}
-                >
-                  <Ionicons
-                    name={
-                      feedback.tone === 'success'
-                        ? 'checkmark-circle-outline'
-                        : 'alert-circle-outline'
-                    }
-                    size={20}
-                    color={feedback.tone === 'success' ? colors.success : colors.danger}
-                  />
-                  <Text
-                    style={[
-                      styles.feedbackText,
-                      feedback.tone === 'success'
-                        ? styles.feedbackSuccessText
-                        : styles.feedbackDangerText,
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Sağlayıcı</Text>
+            <View accessibilityRole="radiogroup" style={styles.providerGrid}>
+              {LLM_PROVIDERS.map((item) => {
+                const selected = item.id === provider;
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="radio"
+                    accessibilityLabel={item.label}
+                    accessibilityState={{ selected, checked: selected }}
+                    onPress={() => handleSelectProvider(item.id)}
+                    style={({ pressed }) => [
+                      styles.providerOption,
+                      selected && styles.providerOptionSelected,
+                      pressed && { opacity: 0.78 },
                     ]}
                   >
-                    {feedback.text}
-                  </Text>
+                    <View style={[styles.radio, selected && styles.radioSelected]}>
+                      {selected ? <View style={styles.radioDot} /> : null}
+                    </View>
+                    <Text
+                      style={[
+                        styles.providerLabel,
+                        selected && styles.providerLabelSelected,
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <AppInput
+                {...keyboardForm.getInputProps('apiKey', { nextField: 'model' })}
+                label="API anahtarı"
+                placeholder={
+                  hasSavedKeyForProvider
+                    ? `${maskedKey} (değiştirmek için yaz)`
+                    : 'API anahtarını gir'
+                }
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={apiKeyInput}
+                onChangeText={(text) => {
+                  setApiKeyInput(text);
+                  if (errors.apiKey) setErrors((prev) => ({ ...prev, apiKey: undefined }));
+                }}
+                error={errors.apiKey}
+              />
+              {hasSavedKeyForProvider ? (
+                <View style={styles.savedKeyBadge}>
+                  <Ionicons name="key-outline" size={15} color={colors.primary} />
+                  <Text style={styles.savedKeyText}>Kayıtlı anahtar: {maskedKey}</Text>
                 </View>
               ) : null}
+            </View>
 
-              <View style={styles.actions}>
-                <AppButton
-                  title="Bağlantıyı test et"
-                  variant="outline"
-                  icon="pulse-outline"
-                  loading={testing}
-                  disabled={busy}
-                  onPress={handleTestConnection}
-                />
-                <AppButton
-                  title="Kaydet"
-                  icon="save-outline"
-                  loading={saving}
-                  disabled={busy}
-                  onPress={handleSave}
-                />
-                <AppButton
-                  title="Anahtarı sil"
-                  variant="danger"
-                  icon="trash-outline"
-                  loading={deleting}
-                  disabled={busy || !savedConfig}
-                  onPress={handleDeleteKey}
-                />
-              </View>
-            </ScrollView>
-          </TouchableWithoutFeedback>
-        </KeyboardAvoidingView>
+            <View style={styles.fieldGroup}>
+              <AppInput
+                {...keyboardForm.getInputProps('model', {
+                  nextField: spec.requiresBaseUrl ? 'baseUrl' : undefined,
+                  returnKeyType: spec.requiresBaseUrl ? 'next' : 'done',
+                  onSubmit: spec.requiresBaseUrl ? undefined : handleSave,
+                })}
+                label={spec.modelRequired ? 'Model (zorunlu)' : 'Model (isteğe bağlı)'}
+                placeholder={spec.modelPlaceholder}
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={model}
+                onChangeText={(text) => {
+                  setModel(text);
+                  if (errors.model) setErrors((prev) => ({ ...prev, model: undefined }));
+                }}
+                error={errors.model}
+              />
+              {!spec.modelRequired && spec.defaultModel ? (
+                <Text style={styles.helperText}>
+                  Boş bırakılırsa varsayılan olarak {spec.defaultModel} kullanılır.
+                </Text>
+              ) : null}
+            </View>
+
+            {spec.requiresBaseUrl ? (
+              <AppInput
+                {...keyboardForm.getInputProps('baseUrl', {
+                  returnKeyType: 'done',
+                  onSubmit: handleSave,
+                })}
+                label="Base URL (zorunlu)"
+                placeholder={spec.baseUrlPlaceholder}
+                keyboardType="url"
+                autoCapitalize="none"
+                autoCorrect={false}
+                value={baseUrl}
+                onChangeText={(text) => {
+                  setBaseUrl(text);
+                  if (errors.baseUrl) setErrors((prev) => ({ ...prev, baseUrl: undefined }));
+                }}
+                error={errors.baseUrl}
+              />
+            ) : null}
+          </View>
+
+          {feedback ? (
+            <View
+              accessibilityRole="alert"
+              style={[
+                styles.feedbackCard,
+                feedback.tone === 'success' ? styles.feedbackSuccess : styles.feedbackDanger,
+              ]}
+            >
+              <Ionicons
+                name={
+                  feedback.tone === 'success'
+                    ? 'checkmark-circle-outline'
+                    : 'alert-circle-outline'
+                }
+                size={20}
+                color={feedback.tone === 'success' ? colors.success : colors.danger}
+              />
+              <Text
+                style={[
+                  styles.feedbackText,
+                  feedback.tone === 'success'
+                    ? styles.feedbackSuccessText
+                    : styles.feedbackDangerText,
+                ]}
+              >
+                {feedback.text}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.actions}>
+            <AppButton
+              title="Bağlantıyı test et"
+              variant="outline"
+              icon="pulse-outline"
+              loading={testing}
+              disabled={busy}
+              onPress={handleTestConnection}
+            />
+            <AppButton
+              title="Kaydet"
+              icon="save-outline"
+              loading={saving}
+              disabled={busy}
+              onPress={handleSave}
+            />
+            <AppButton
+              title="Anahtarı sil"
+              variant="danger"
+              icon="trash-outline"
+              loading={deleting}
+              disabled={busy || !savedConfig}
+              onPress={handleDeleteKey}
+            />
+          </View>
+        </KeyboardAwareForm>
       </SafeAreaView>
     </AppBackground>
   );

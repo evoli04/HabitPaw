@@ -1,21 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Keyboard,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  TouchableWithoutFeedback,
-  View,
-} from 'react-native';
+import { Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AppBackground from '../../components/common/AppBackground';
 import AppButton from '../../components/common/AppButton';
 import AppInput from '../../components/common/AppInput';
+import KeyboardAwareForm, { useKeyboardForm } from '../../components/forms/KeyboardAwareForm';
 import { useAppDialog } from '../../contexts/DialogContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAuth } from '../../hooks/useAuth';
@@ -38,6 +31,8 @@ export default function EditProfileScreen({ navigation }) {
   const { user, updateUser } = useAuth();
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState('');
+  const submittingRef = useRef(false);
+  const keyboardForm = useKeyboardForm();
 
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
   const initialName = profileQuery.data?.name ?? user?.name ?? '';
@@ -59,6 +54,8 @@ export default function EditProfileScreen({ navigation }) {
   }, [isDirty, profileQuery.data?.name, reset]);
 
   const submit = async ({ displayName }) => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setFormError('');
     try {
       const updated = await updateProfile({ displayName });
@@ -72,50 +69,53 @@ export default function EditProfileScreen({ navigation }) {
       });
     } catch (error) {
       setFormError(error.message);
+    } finally {
+      submittingRef.current = false;
     }
   };
 
   return (
     <AppBackground>
       <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-              <View style={styles.card}>
-                <Text style={styles.sectionTitle}>Profili düzenle</Text>
-                <Text style={styles.infoText}>
-                  Uygulama içinde görünen adını buradan güncelleyebilirsin.
-                </Text>
-                <Controller
-                  control={control}
-                  name="displayName"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <AppInput
-                      label="Görünen ad"
-                      placeholder="Adınız"
-                      autoComplete="name"
-                      maxLength={50}
-                      onBlur={onBlur}
-                      onChangeText={onChange}
-                      value={value}
-                      error={errors.displayName?.message}
-                    />
-                  )}
+        <KeyboardAwareForm form={keyboardForm} contentContainerStyle={styles.content}>
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Profili düzenle</Text>
+            <Text style={styles.infoText}>
+              Uygulama içinde görünen adını buradan güncelleyebilirsin.
+            </Text>
+            <Controller
+              control={control}
+              name="displayName"
+              render={({ field: { onChange, onBlur, value } }) => (
+                <AppInput
+                  {...keyboardForm.getInputProps('displayName', {
+                    returnKeyType: 'done',
+                    onSubmit: handleSubmit(submit),
+                  })}
+                  label="Görünen ad"
+                  placeholder="Adınız"
+                  autoComplete="name"
+                  maxLength={50}
+                  onBlur={onBlur}
+                  onChangeText={onChange}
+                  value={value}
+                  error={errors.displayName?.message}
                 />
-                {formError ? (
-                  <Text accessibilityRole="alert" style={styles.error}>
-                    {formError}
-                  </Text>
-                ) : null}
-                <AppButton
-                  title="Değişiklikleri kaydet"
-                  loading={isSubmitting}
-                  onPress={handleSubmit(submit)}
-                />
-              </View>
-            </ScrollView>
-          </TouchableWithoutFeedback>
-        </KeyboardAvoidingView>
+              )}
+            />
+            {formError ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {formError}
+              </Text>
+            ) : null}
+            <AppButton
+              title="Değişiklikleri kaydet"
+              loading={isSubmitting}
+              disabled={isSubmitting}
+              onPress={handleSubmit(submit)}
+            />
+          </View>
+        </KeyboardAwareForm>
       </SafeAreaView>
     </AppBackground>
   );

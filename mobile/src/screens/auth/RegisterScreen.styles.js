@@ -6,26 +6,31 @@ import { shadows } from '../../theme/shadows';
 export const createStyles = (colors) =>
   StyleSheet.create({
     safeArea: { flex: 1, backgroundColor: 'transparent' },
-    flex: { flex: 1 },
-    content: { flexGrow: 1, justifyContent: 'center', padding: spacing.lg, gap: spacing.lg },
-    hero: { alignItems: 'center', gap: spacing.xs },
+    content: {
+      flexGrow: 1,
+      justifyContent: 'flex-start',
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.sm,
+      gap: spacing.md,
+    },
+    hero: { alignItems: 'center', gap: 2 },
     title: { ...typography.title, color: colors.textPrimary, textAlign: 'center' },
     subtitle: { ...typography.body, color: colors.textSecondary, textAlign: 'center' },
     glassCard: {
       ...shadows.card,
-      gap: spacing.md,
-      padding: spacing.lg,
+      gap: spacing.sm,
+      padding: spacing.md,
       borderRadius: radii.lg,
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
     },
-    consentGroup: { gap: spacing.xs },
+    consentGroup: { gap: 4 },
     consentRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: spacing.sm,
-      paddingVertical: spacing.xs,
+      paddingVertical: 2,
     },
     checkboxTouch: { paddingTop: 2 },
     checkbox: {
@@ -49,12 +54,12 @@ export const createStyles = (colors) =>
       ...typography.caption,
       color: colors.textSecondary,
       flex: 1,
-      lineHeight: 20,
+      lineHeight: 19,
     },
     consentLink: {
       color: colors.primary,
       fontWeight: '600',
       textDecorationLine: 'underline',
     },
-    error: { ...typography.caption, color: colors.danger },
+    error: { fontSize: 12, lineHeight: 16, color: colors.danger },
   });
