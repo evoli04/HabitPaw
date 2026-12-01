@@ -84,9 +84,9 @@ Uygulamada bulunan sanal kedi karakteri **Paw**, kullanıcının günlük alış
 ```text
 habitpaw/
 │
-├── mobile/                   # Expo / React Native mobil uygulaması (güncel sürüm/lansman dalı: wt/mobile-launch)
+├── mobile/                   # Expo / React Native mobil uygulaması
 │   ├── assets/               # Uygulama ikonları, Paw kedi ve mağaza görselleri
-│   ├── scripts/              # build-android-release.sh (wt/mobile-launch dalında)
+│   ├── scripts/              # build-android-release.sh
 │   └── src/                  # Bileşenler, ekranlar, servisler, tema ve bağlamlar
 │
 ├── backend/                  # NestJS API
@@ -244,7 +244,7 @@ node deploy/smoke-test.mjs http://127.0.0.1:3000/api
 
 # 📦 Android Sürüm Derlemesi
 
-Lansman derleme betiği (`mobile/scripts/build-android-release.sh`, `wt/mobile-launch` dalındadır) JDK 17 ve Android SDK kullanarak imzalı APK ve Google Play AAB üretir. İmza anahtarı `~/.habitpaw-release/upload.jks` konumunda oluşturulur/yeniden kullanılır.
+Lansman derleme betiği (`mobile/scripts/build-android-release.sh`) JDK 17 ve Android SDK kullanarak imzalı APK ve Google Play AAB üretir. İmza anahtarı `~/.habitpaw-release/upload.jks` konumunda oluşturulur/yeniden kullanılır.
 
 ```bash
 # Üretim derlemesi (tüm ABI'ler: imzalı APK + Google Play AAB)

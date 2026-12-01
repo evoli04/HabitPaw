@@ -79,7 +79,7 @@ Bu belge, HabitPaw'ın geliştirme ortamından canlı yayına (`https://habitpaw
   ```bash
   ./deploy/deploy.sh --dry-run --bootstrap --domains "habitpaw.app www.habitpaw.app" --web --apk mobile/build-output/habitpaw-1.0.0-1-prod-arm64.apk
   ```
-- [ ] Gerçek deploy'u çalıştırın (APK dosyası `wt/mobile-launch` dalında `ABI=arm64-v8a API_URL=https://habitpaw.app/api bash mobile/scripts/build-android-release.sh` ile üretildikten sonra):
+- [ ] Gerçek deploy'u çalıştırın (APK dosyası `ABI=arm64-v8a API_URL=https://habitpaw.app/api bash mobile/scripts/build-android-release.sh` ile üretildikten sonra):
   ```bash
   ./deploy/deploy.sh --bootstrap --domains "habitpaw.app www.habitpaw.app" --web --apk mobile/build-output/habitpaw-1.0.0-1-prod-arm64.apk
   ```
@@ -113,14 +113,14 @@ Bu belge, HabitPaw'ın geliştirme ortamından canlı yayına (`https://habitpaw
 ## 7. Mobil Yapılandırma ve Sürüm Yükseltme Kuralı
 **Neden:** Üretim derlemelerinin yalnızca HTTPS uç noktasına bağlanması ve her Play Console yüklemesinde Android `versionCode` değerinin benzersiz biçimde artması zorunludur.
 
-- [ ] `mobile/.env` dosyasını (`wt/mobile-launch` dalındaki `mobile/.env.example` şablonuna uygun olarak) canlı HTTPS adresine ayarlayın:
+- [ ] `mobile/.env` dosyasını (`mobile/.env.example` şablonuna uygun olarak) canlı HTTPS adresine ayarlayın:
   ```env
   EXPO_PUBLIC_API_BASE_URL=https://habitpaw.app/api
   ```
-- [ ] **Sürüm yükseltme kuralı:** Her yeni mağaza veya APK yayınında `mobile/app.json` (`wt/mobile-launch`) içindeki şu iki alanı mutlaka güncelleyin:
+- [ ] **Sürüm yükseltme kuralı:** Her yeni mağaza veya APK yayınında `mobile/app.json` içindeki şu iki alanı mutlaka güncelleyin:
   - `expo.version` (semantik sürüm, ör. `"1.0.0"` → `"1.0.1"`)
   - `expo.android.versionCode` (her yüklemede en az +1 artan tam sayı, ör. `1` → `2`)
-- [ ] Yeni tam üretim APK + Play Store AAB derlemesini çalıştırın (`mobile/scripts/build-android-release.sh`, `wt/mobile-launch` dalında):
+- [ ] Yeni tam üretim APK + Play Store AAB derlemesini çalıştırın (`mobile/scripts/build-android-release.sh`):
   ```bash
   API_URL=https://habitpaw.app/api bash mobile/scripts/build-android-release.sh
   ```
