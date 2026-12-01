@@ -4,7 +4,7 @@
 
 HabitPaw, kullanıcıların günlük alışkanlıklarını takip etmelerini, sürdürülebilir rutinler oluşturmalarını ve motivasyonlarını artırmalarını sağlayan yapay zekâ destekli bir mobil alışkanlık takip uygulamasıdır.
 
-Uygulamada bulunan sanal kedi karakteri, kullanıcının günlük alışkanlıklarını tamamlama durumuna göre farklı ruh halleri sergileyerek alışkanlık kazanma sürecini daha eğlenceli ve motive edici hale getirir.
+Uygulamada bulunan sanal kedi karakteri **Paw**, kullanıcının günlük alışkanlıklarını tamamlama durumuna göre farklı ruh halleri sergileyerek alışkanlık kazanma sürecini daha eğlenceli ve motive edici hale getirir.
 
 ---
 
@@ -12,75 +12,106 @@ Uygulamada bulunan sanal kedi karakteri, kullanıcının günlük alışkanlıkl
 
 ## 🤖 Yapay Zekâ Destekli Alışkanlık Önerileri (BYOK)
 
-* **Kendi Anahtarını Getir (BYOK) mimarisi:** Sunucu hiçbir LLM API anahtarı saklamaz.
-* Kullanıcılar mobil uygulamadaki **Yapay Zeka Ayarları** ekranından kendi sağlayıcı ve API anahtarlarını girer; anahtar yalnızca cihazda (`expo-secure-store`) saklanır ve AI önerisi istendiğinde seçilen sağlayıcıya iletilmek üzere backend üzerinden gönderilir.
+* **Kendi Anahtarını Getir (BYOK) mimarisi:** Sunucu hiçbir LLM API anahtarı saklamaz ve loglamaz.
+* Kullanıcılar mobil uygulamadaki **Yapay Zeka Ayarları** ekranından kendi sağlayıcı ve API anahtarlarını girer; anahtar yalnızca cihazda (`expo-secure-store`) saklanır ve bağlantı testi (`POST /api/ai/test-connection`) veya öneri istendiğinde seçilen sağlayıcıya iletilmek üzere backend üzerinden geçirilir.
 * Desteklenen sağlayıcılar:
-  * **Google Gemini**
-  * **OpenAI**
-  * **Anthropic Claude**
+  * **Google Gemini** (`@google/genai`)
+  * **OpenAI** (`openai`)
+  * **Anthropic Claude** (`@anthropic-ai/sdk`)
   * **OpenAI uyumlu özel uç noktalar** (OpenRouter, Groq, DeepSeek, Mistral vb.)
-* Kullanıcı hedeflerine uygun günlük görev ve akıllı öneri sistemi
+* Hedefe ve mevcut alışkanlıklara göre günlük görev önerisi ve tek dokunuşla kabul etme akışı.
 
-## 📝 Alışkanlık Yönetimi
+## 📝 Alışkanlık Yönetimi ve Saat Dilimi
 
-* Alışkanlık oluşturma
-* Alışkanlık düzenleme ve silme
-* Günlük alışkanlık takibi
-* Tamamlanan alışkanlıkların görüntülenmesi
-* İlerleme takibi
+* Alışkanlık oluşturma, düzenleme, silme ve **duraklatma / devam ettirme** (`isActive`)
+* Günlük (`daily`), hafta içi (`weekdays`) ve hafta sonu (`weekends`) programları
+* Yerel bildirimler için 24 saatlik **hatırlatma saat seçici** (`@react-native-community/datetimepicker`) ve hatırlatmayı kaldırma desteği
+* İsteklerde `X-Timezone` (IANA saat dilimi, ör. `Europe/Istanbul`) başlığıyla kullanıcının yerel gününe göre doğru tamamlama, ödül ve seri hesabı
 
-## 🐱 Sanal Kedi Sistemi
+## 🐱 Sanal Kedi Sistemi (Paw), Coin ve Mağaza
 
-* Kullanıcıya eşlik eden sanal kedi
-* Tamamlanan alışkanlıklara göre değişen ruh halleri
-* Oyunlaştırılmış kullanıcı deneyimi
-* Motivasyonu artıran görsel geri bildirimler
+* Günlük tamamlanma oranına göre değişen **5 ruh hali** (Üzgün, Uykulu, Normal, Mutlu, Kutlama)
+* Sunucuda tutulan işlem defteriyle (`coin_transactions`) tamamlanan her alışkanlık için günde bir kez **30 coin** ödülü
+* Sunucu doğrulamalı **Paw Mağazası** (`user_shop_items`): Papyon, Madalya, Parti şapkası ve Altın kolye aksesuarlarını coin ile açma ve kuşanma (uygulama içi satın alma veya gerçek para değeri yoktur)
 
-## 📊 İstatistikler
+## 📊 İlerleme ve Seri (Streak) Takibi
 
-* Günlük ilerleme
-* Haftalık ve aylık istatistikler
-* Tamamlanan alışkanlık oranı
-* Seri (Streak) takibi *(Planlanıyor)*
+* Günlük ilerleme kartı ve tamamlama oranı
+* Haftalık ve aylık ilerleme istatistikleri ile günlük tamamlanma çubuk grafiği (`GET /api/progress?range=week|month`)
+* En verimli gün özeti ve alışkanlık bazlı mevcut / en uzun **seri (streak)** takibi (`GET /api/habits/:id/streak`)
 
-## 👤 Kullanıcı Yönetimi
+## 👤 Kullanıcı ve Hesap Yönetimi
 
-* E-posta ve parola ile kayıt olma ve giriş yapma (self-hosted JWT + dönen refresh token)
-* Kullanıcı profili
-* Güvenli oturum yönetimi (`scrypt` parola özeti, token yenileme ve çıkış)
+* E-posta ve parola ile kayıt olma ve giriş yapma (self-hosted JWT + dönen refresh token, `scrypt` parola özeti, IP ve hesap bazlı giriş hız sınırı)
+* Görünen ad düzenleme (`PATCH /api/auth/me`) ve parola değiştirme (`POST /api/auth/change-password`)
+* E-posta ile 6 haneli doğrulama kodu üzerinden **şifre sıfırlama** (`POST /api/auth/forgot-password` ve `reset-password`)
+* **Veri dışa aktarma** (`GET /api/auth/me/export` ile JSON indirme/paylaşma)
+* Uygulama içi (**Profil → Hesabı Sil**) ve web üzerinden (`web/delete-account.html`) kalıcı hesap silme (`DELETE /api/auth/me`)
+* Sistem, Açık ve Koyu tema desteği
 
 ---
 
 # 🛠 Kullanılan Teknolojiler
 
-## Frontend
+## Mobil (`mobile/`)
 
-* React Native 0.81
-* Expo SDK 54 *(sabitlenmiştir — aşağıdaki nota bakın)*
-* `expo-secure-store` (token ve BYOK anahtar saklama)
+* React Native 0.81 & Expo SDK 54 *(sabitlenmiştir — aşağıdaki nota bakın)*
+* `@tanstack/react-query`, `react-hook-form`, `zod`
+* `expo-secure-store` (token ve BYOK anahtar saklama), `expo-notifications`, `@react-native-community/datetimepicker`, `expo-file-system`, `expo-sharing`
 
-## Backend
+## Backend (`backend/`)
 
-* NestJS
-* Prisma ORM
+* NestJS 11, TypeScript, `helmet`, `@nestjs/throttler`
+* Prisma ORM (`@prisma/client` 6)
 * Self-hosted JWT kimlik doğrulaması (`@nestjs/jwt`, `passport-jwt`, `node:crypto` `scrypt`)
+* `nodemailer` (şifre sıfırlama SMTP gönderimi)
+* Yapay zekâ adaptörleri: `@google/genai`, `openai`, `@anthropic-ai/sdk`
 
 ## Veritabanı
 
 * PostgreSQL (geliştirmede yerel PostgreSQL; canlı sunucuda PostgreSQL 14)
 
-## Yapay Zekâ (BYOK)
+## Web, Deploy ve Mağaza (`web/`, `deploy/`, `store/`)
 
-* Google Gemini (`@google/genai`)
-* OpenAI ve OpenAI uyumlu uç noktalar (`openai`)
-* Anthropic Claude (`@anthropic-ai/sdk`)
+* `web/`: Harici bağımlılıksız Türkçe statik tanıtım sitesi, KVKK uyumlu gizlilik politikası, kullanım koşulları ve hesap silme sayfası
+* `deploy/`: Ubuntu 22.04 için Caddy 2 (otomatik HTTPS + statik site + API proxy), PM2, izole `logrotate`, otomatik `pg_dump` yedekleme ve uçtan uca API duman testi (`deploy/smoke-test.mjs`)
+* `store/`: Google Play mağaza listeleri (TR/EN), veri güvenliği, IARC/hedef kitle, inceleme erişimi, simge/özellik grafiği ve yayın kontrol listesi
 
-## Geliştirme Araçları
+---
 
-* Git
-* GitHub
-* Figma
-* VS Code
+# 📂 Proje Yapısı
+
+```text
+habitpaw/
+│
+├── mobile/                   # Expo / React Native mobil uygulaması (güncel sürüm/lansman dalı: wt/mobile-launch)
+│   ├── assets/               # Uygulama ikonları, Paw kedi ve mağaza görselleri
+│   ├── scripts/              # build-android-release.sh (wt/mobile-launch dalında)
+│   └── src/                  # Bileşenler, ekranlar, servisler, tema ve bağlamlar
+│
+├── backend/                  # NestJS API
+│   ├── docs/                 # Veritabanı, deploy, performans ve modül belgeleri
+│   ├── prisma/               # schema.prisma ve migration dosyaları
+│   ├── src/
+│   │   ├── ai/               # BYOK LLM adaptörleri (Gemini, OpenAI, Anthropic, OpenAI uyumlu)
+│   │   ├── app-config/       # GET /api/app-config (minimum sürüm, bakım modu)
+│   │   ├── auth/             # JWT + refresh token + scrypt + şifre sıfırlama + dışa aktarma + silme
+│   │   ├── coins/            # Coin defteri ve günlük ödül
+│   │   ├── common/           # Health, filtre, middleware ve istek kimliği
+│   │   ├── config/           # Joi env doğrulaması
+│   │   ├── habits/           # Alışkanlık CRUD, tamamlama, duraklatma ve seri
+│   │   ├── mail/             # SMTP e-posta gönderimi
+│   │   ├── prisma/           # Prisma servisi
+│   │   ├── progress/         # Haftalık/aylık ilerleme ve seri özeti
+│   │   └── shop/             # Kedi aksesuar kataloğu ve satın alma
+│   └── test/                 # Jest E2E testleri
+│
+├── web/                      # Statik tanıtım sitesi ve yasal sayfalar (index, privacy, terms, delete-account, 404)
+├── deploy/                   # Canlı sunucu bootstrap, Caddy şablonu, deploy, yedekleme ve smoke-test.mjs
+├── store/                    # Google Play mağaza listeleri, veri güvenliği ve yayın kontrol listesi
+├── LAUNCH.md                 # Adım adım canlıya alma (lansman) kontrol listesi
+└── README.md
+```
 
 ---
 
@@ -95,17 +126,7 @@ Uygulamada bulunan sanal kedi karakteri, kullanıcının günlük alışkanlıkl
 > **Expo SDK sürümü sabittir.** Proje SDK 54'te tutulur, yükseltilmemelidir.
 > App Store ve Play Store'daki Expo Go SDK 54'te takılıdır; SDK 55+ için Expo Go
 > mağazalarda yoktur ve fiziksel iPhone'da çalıştırmak ücretli Apple Developer
-> üyeliği ister. Detaylı gerekçe: `mobile/AGENTS.md`.
-
-## Projeyi Klonlayın
-
-```bash
-git clone https://github.com/kullaniciadi/habitpaw.git
-cd habitpaw
-```
-
-Repo iki ana uygulamadan (`mobile/` ve `backend/`) ve canlıya alma betiklerinden (`deploy/`) oluşur.
-`mobile/` ve `backend/` kendi `package.json` ve `.env` dosyalarına sahiptir; ayrı ayrı kurulur ve çalıştırılır.
+> üyeliği ister. Detaylı gerekçe: [mobile/AGENTS.md](mobile/AGENTS.md).
 
 ## 1. Yerel PostgreSQL Veritabanını Hazırlayın
 
@@ -123,7 +144,7 @@ npm ci
 npx prisma generate
 ```
 
-`backend/.env` dosyasını oluşturun (örnek değerler aşağıdaki **Ortam Değişkenleri** bölümündedir), ardından veritabanı migration'larını uygulayıp geliştirme sunucusunu başlatın:
+[backend/.env.example](backend/.env.example) dosyasını `backend/.env` olarak kopyalayıp değerleri ayarlayın, ardından veritabanı migration'larını uygulayıp geliştirme sunucusunu başlatın:
 
 ```bash
 npx prisma migrate deploy
@@ -145,90 +166,23 @@ cd mobile
 npm install
 ```
 
-`mobile/.env.example` dosyasını `mobile/.env` olarak kopyalayıp `EXPO_PUBLIC_API_BASE_URL` değerini ayarlayın, ardından başlatın:
+[mobile/.env.example](mobile/.env.example) dosyasını `mobile/.env` olarak kopyalayıp `EXPO_PUBLIC_API_BASE_URL` değerini ayarlayın, ardından başlatın:
 
 ```bash
 npx expo start
 ```
 
-Çıkan QR kodu telefondaki Expo Go ile okutun. Telefon ve bilgisayar aynı Wi-Fi
-ağında olmalıdır.
+Çıkan QR kodu telefondaki Expo Go ile okutun. Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır.
 
-Fiziksel cihazdan test ederken `mobile/.env` içindeki `EXPO_PUBLIC_API_BASE_URL`
-değeri `localhost` değil, bilgisayarın **yerel ağ IP adresi** olmalıdır
-(örn. `http://192.168.1.175:3000/api`). Windows kullanıyorsanız güvenlik
-duvarında `3000` ve `8081` portlarına gelen bağlantılara izin vermeniz gerekir.
+Fiziksel cihazdan test ederken `mobile/.env` içindeki `EXPO_PUBLIC_API_BASE_URL` değeri `localhost` değil, bilgisayarın **yerel ağ IP adresi** olmalıdır (örn. `http://192.168.1.175:3000/api`).
 
 | Ortam | `EXPO_PUBLIC_API_BASE_URL` |
 |---|---|
-| Fiziksel cihaz + Expo Go | `http://<BILGISAYAR_IP>:3000/api` |
 | Android emülatör | `http://10.0.2.2:3000/api` |
 | iOS simülatör | `http://localhost:3000/api` |
-| Canlı sunucu | `http://92.5.114.10/api` |
-
----
-
-# 📱 Planlanan Ekranlar
-
-* Karşılama
-* Giriş Yap
-* Kayıt Ol
-* Ana Sayfa
-* Alışkanlık Ekle
-* Alışkanlık Detayı
-* Takvim
-* İstatistikler
-* Sanal Kedi
-* Profil
-* Ayarlar
-* Yapay Zeka Ayarları (BYOK sağlayıcı ve API anahtarı yapılandırması)
-
----
-
-# 📂 Proje Yapısı
-
-```text
-habitpaw/
-│
-├── mobile/                   # Expo / React Native uygulaması
-│   ├── assets/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── screens/
-│   │   ├── navigation/
-│   │   ├── services/
-│   │   ├── contexts/
-│   │   ├── hooks/
-│   │   ├── utils/
-│   │   ├── constants/
-│   │   └── theme/
-│   ├── App.js
-│   └── package.json
-│
-├── backend/                  # NestJS API
-│   ├── prisma/
-│   │   ├── migrations/
-│   │   └── schema.prisma
-│   ├── src/
-│   │   ├── ai/               # BYOK LLM adaptörleri (Gemini, OpenAI, Anthropic, OpenAI uyumlu)
-│   │   ├── auth/             # Self-hosted JWT + refresh token + scrypt kimlik doğrulama
-│   │   ├── habits/
-│   │   ├── prisma/
-│   │   ├── common/
-│   │   └── config/
-│   ├── docs/
-│   └── package.json
-│
-├── deploy/                   # Canlı sunucu kurulum ve deploy betikleri (PM2, Caddy, Postgres)
-│   ├── caddy/
-│   ├── deploy.sh
-│   ├── server-bootstrap.sh
-│   ├── ecosystem.config.cjs
-│   └── README.md
-│
-├── .env.example              # Kök dizindeki yerel prototip betikleri için örnek env
-└── README.md
-```
+| Fiziksel cihaz + Expo Go | `http://<BILGISAYAR_IP>:3000/api` |
+| Canlı sunucu (önerilen HTTPS) | `https://habitpaw.app/api` |
+| Canlı sunucu (geçici IP) | `http://92.5.114.10/api` |
 
 ---
 
@@ -236,38 +190,17 @@ habitpaw/
 
 ## `mobile/.env`
 
-Şablon: `mobile/.env.example` (yalnızca tek değişken):
+Şablon: [mobile/.env.example](mobile/.env.example) (yalnızca tek değişken):
 
 ```env
-EXPO_PUBLIC_API_BASE_URL=http://<BILGISAYAR_IP>:3000/api
+EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:3000/api
 ```
 
-`EXPO_PUBLIC_*` değişkenleri bundle'a derleme anında gömülür. Değiştirdikten
-sonra Metro'yu `npx expo start --clear` ile yeniden başlatın.
-
-LLM API anahtarları `.env` içine **yazılmaz** — kullanıcılar kendi anahtarlarını uygulama içi **Yapay Zeka Ayarları** ekranından girer.
+`EXPO_PUBLIC_*` değişkenleri bundle'a derleme anında gömülür. Değiştirdikten sonra Metro'yu `npx expo start --clear` ile yeniden başlatın. LLM API anahtarları `.env` içine **yazılmaz**.
 
 ## `backend/.env`
 
-Şablon: `backend/.env.example`. Yerel geliştirme için örnek:
-
-```env
-NODE_ENV=development
-HOST=0.0.0.0
-PORT=3000
-DATABASE_URL=postgresql://<kullanici>@localhost:5432/habitpaw_dev?schema=public
-JWT_SECRET=yerel-gelistirme-icin-en-az-32-karakterli-gizli-anahtar
-JWT_ACCESS_TTL=15m
-JWT_REFRESH_TTL_DAYS=30
-AUTH_THROTTLE_LIMIT=10
-AUTH_THROTTLE_TTL_MS=60000
-AI_THROTTLE_LIMIT=5
-AI_THROTTLE_TTL_MS=3600000
-LLM_TIMEOUT_MS=35000
-LLM_ALLOW_PRIVATE_BASE_URL=false
-SWAGGER_ENABLED=true
-PERF_LOG=false
-```
+Tam şablon: [backend/.env.example](backend/.env.example).
 
 | Değişken | Zorunlu | Varsayılan | Açıklama |
 |---|---|---|---|
@@ -282,39 +215,71 @@ PERF_LOG=false
 | `AUTH_THROTTLE_TTL_MS` | Hayır | `60000` | Auth hız sınırlama penceresi (ms) |
 | `AI_THROTTLE_LIMIT` | Hayır | `5` | AI öneri isteği limiti |
 | `AI_THROTTLE_TTL_MS` | Hayır | `3600000` | AI hız sınırlama penceresi (ms) |
-| `LLM_TIMEOUT_MS` | Hayır | `35000` | Sağlayıcı zaman aşımı (mobil istemcinin 45 sn sınırının altında) |
-| `LLM_ALLOW_PRIVATE_BASE_URL` | Hayır | `false` | Yalnızca geliştirme için: OpenAI uyumlu özel URL'lerde `http://` ve yerel IP'lere izin verir |
+| `LLM_TIMEOUT_MS` | Hayır | `35000` | Sağlayıcı zaman aşımı (ms) |
+| `LLM_ALLOW_PRIVATE_BASE_URL` | Hayır | `false` | Yalnızca geliştirme için: özel URL'lerde `http://` ve yerel IP izni |
 | `SWAGGER_ENABLED` | Hayır | `false` | Swagger (`/api/docs`) arayüzünü açar |
-| `PERF_LOG` | Hayır | `false` | İstek süre loglamasını açar |
+| `CORS_ORIGINS` | Hayır | `""` | Virgülle ayrılmış izinli CORS origin listesi (boşken CORS kapalı) |
+| `PERF_LOG` | Hayır | `false` | İstek ve Prisma sorgu süre logları |
+| `ACCESS_LOG` | Hayır | `production`'da `true` | İstek kimlikli HTTP erişim logları |
+| `LOG_FORMAT` | Hayır | `text` | Log biçimi (`text` \| `json`) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Opsiyonel | — | Şifre sıfırlama e-postaları için SMTP ayarları (`production`'da `SMTP_HOST` varsa `MAIL_FROM` zorunludur) |
+| `MIN_APP_VERSION`, `LATEST_APP_VERSION`, `APP_UPDATE_URL`, `MAINTENANCE_MODE`, `MAINTENANCE_MESSAGE` | Hayır | `1.0.0` / `false` | `GET /api/app-config` sürüm ve bakım modu yanıtı |
 
 ---
 
-# 🚢 Canlıya Alma (Production)
+# 🧪 Testler ve Doğrulama
 
-Canlı backend Ubuntu 22.04 sunucuda (`92.5.114.10`) yerel PostgreSQL 14, PM2 (`habitpaw-backend`, port `3002`) ve Caddy reverse proxy (`http://92.5.114.10/api`) üzerinde çalışır.
+```bash
+# Backend birim testleri
+cd backend && npm test
 
-İlk kurulum (`./deploy/deploy.sh --bootstrap`), düzenli deploy (`./deploy/deploy.sh`), rollback, log inceleme, domain/HTTPS geçişi ve veritabanı yedekleme adımları için [deploy/README.md](deploy/README.md) kılavuzuna bakın.
+# Backend uçtan uca (E2E) testleri (test PostgreSQL bağlantısı gerekir)
+cd backend && npm run test:e2e
+
+# Uçtan uca canlı/yerel API duman testi (sıfır harici bağımlılık, Node 20+)
+node deploy/smoke-test.mjs http://127.0.0.1:3000/api
+```
 
 ---
 
-# 🎯 Projenin Amacı
+# 📦 Android Sürüm Derlemesi
 
-HabitPaw, kullanıcıların küçük ama düzenli alışkanlıklar kazanmasını eğlenceli hale getirmeyi amaçlamaktadır.
+Lansman derleme betiği (`mobile/scripts/build-android-release.sh`, `wt/mobile-launch` dalındadır) JDK 17 ve Android SDK kullanarak imzalı APK ve Google Play AAB üretir. İmza anahtarı `~/.habitpaw-release/upload.jks` konumunda oluşturulur/yeniden kullanılır.
 
-Yapay zekâ destekli öneriler ve sanal kedi sistemi sayesinde kullanıcıların motivasyonunun artırılması ve alışkanlıklarını sürdürülebilir hale getirmesi hedeflenmektedir.
+```bash
+# Üretim derlemesi (tüm ABI'ler: imzalı APK + Google Play AAB)
+API_URL=https://habitpaw.app/api bash mobile/scripts/build-android-release.sh
+
+# Hızlı tek-ABI üretim APK'sı (ör. site üzerinden indirme için arm64-v8a)
+ABI=arm64-v8a API_URL=https://habitpaw.app/api bash mobile/scripts/build-android-release.sh
+
+# Yerel Android emülatörü için HTTP cleartext izinli test derlemesi
+HABITPAW_ALLOW_CLEARTEXT=1 API_URL=http://10.0.2.2:3000/api bash mobile/scripts/build-android-release.sh
+```
+
+---
+
+# 🚢 Canlıya Alma (Production) ve Güvenlik Notları
+
+Canlı backend Ubuntu 22.04 sunucuda (`92.5.114.10`) PostgreSQL 14, PM2 (`habitpaw-backend`, port `3002`) ve Caddy 2 (otomatik HTTPS + `/var/www/habitpaw` statik sitesi + `/api/*` proxy) üzerinde çalışır.
+
+* Sunucu kurulumu, alan adı/HTTPS geçişi, rollback ve yedekleme ayrıntıları için: [deploy/README.md](deploy/README.md)
+* Adım adım lansman kontrol listesi için: [LAUNCH.md](LAUNCH.md)
+* Google Play mağaza paketi ve yayın adımları için: [store/README.md](store/README.md)
+
+**Güvenlik Notları:**
+* LLM API anahtarları yalnızca mobil cihazdaki `expo-secure-store` içinde tutulur; backend veritabanına ve loglara yazılmaz.
+* Parolalar `node:crypto` `scrypt` ile özetlenir; `.env` dosyaları, veritabanı yedekleri ve `~/.habitpaw-release/` imza anahtarları asla Git deposuna eklenmez.
+* Canlı mobil derlemeler yalnızca HTTPS (`https://habitpaw.app/api`) uç noktasıyla yapılmalıdır.
 
 ---
 
 # 🚧 Gelecekte Eklenecek Özellikler
 
-* Bildirim Sistemi
-* Rozet ve Başarı Sistemi
-* Seri (Streak) Takibi
-* Karanlık Mod
-* Çoklu Dil Desteği
-* Ruh Hali Takibi
-* AI Yaşam Koçu
-* Bulut Senkronizasyonu
+* iOS (App Store) yayını
+* İngilizce uygulama içi yerelleştirme
+* Sunucu tabanlı anlık (push) bildirimleri
+* Yapay zekâ koçu sohbet geçmişi ve gelişmiş öneri akışı
 
 ---
 
