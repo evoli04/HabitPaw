@@ -14,6 +14,7 @@ HABITPAW_SSH_USER="${HABITPAW_SSH_USER:-ubuntu}"
 HABITPAW_REMOTE_DIR="${HABITPAW_REMOTE_DIR:-/home/ubuntu/HabitPaw/backend}"
 HABITPAW_WEB_DIR="${HABITPAW_WEB_DIR:-/var/www/habitpaw}"
 HABITPAW_DOMAINS="${HABITPAW_DOMAINS:-}"
+HABITPAW_SMOKE="${HABITPAW_SMOKE:-0}"
 
 DRY_RUN=false
 SKIP_BUILD=false
@@ -41,6 +42,7 @@ Environment overrides:
   HABITPAW_REMOTE_DIR  (default: /home/ubuntu/HabitPaw/backend)
   HABITPAW_WEB_DIR     (default: /var/www/habitpaw)
   HABITPAW_DOMAINS     (default: 92-5-114-10.sslip.io during bootstrap)
+  HABITPAW_SMOKE       (set to 1 to run deploy/smoke-test.mjs after public health check)
 EOF
 }
 
@@ -118,6 +120,7 @@ if [[ -n "$PRIMARY_PUBLIC_DOMAIN" ]]; then
 else
   PUBLIC_HEALTH_URL="http://${HABITPAW_SSH_HOST}/api/health"
 fi
+PUBLIC_API_URL="${PUBLIC_HEALTH_URL%/health}"
 
 # a) Preflight
 if [[ ! -f "${BACKEND_DIR}/package-lock.json" ]]; then
@@ -210,8 +213,13 @@ EOF
   6. Health checks (expects JSON status=='ok' and db=='up' if present):
      - Remote: curl -fsS http://127.0.0.1:3002/api/health (up to 10 retries, 2 s apart; on failure print last 50 lines of pm2 logs habitpaw-backend, automatically roll back dist -> dist.failed-<timestamp> and dist.prev -> dist + pm2 reload habitpaw-backend --update-env if dist.prev exists, and exit 1)
      - Public: curl -fsS $PUBLIC_HEALTH_URL
-  7. Summary: print status, memory, and restarts for habitpaw-backend.
 EOF
+  if [[ "$HABITPAW_SMOKE" == "1" ]]; then
+    echo "  6b. Post-deploy smoke test (HABITPAW_SMOKE=1): node deploy/smoke-test.mjs $PUBLIC_API_URL"
+  else
+    echo "  6b. Post-deploy smoke test: skipped (set HABITPAW_SMOKE=1 to run node deploy/smoke-test.mjs $PUBLIC_API_URL)"
+  fi
+  echo "  7. Summary: print status, memory, and restarts for habitpaw-backend."
   exit 0
 fi
 
@@ -439,6 +447,11 @@ printf '%s' "$public_health" | node -e '
   if (data.db !== undefined && data.db !== "up") process.exit(1);
 '
 echo "$public_health"
+
+if [[ "$HABITPAW_SMOKE" == "1" ]]; then
+  echo "==> Running post-deploy API smoke test ($PUBLIC_API_URL)"
+  node "${SCRIPT_DIR}/smoke-test.mjs" "$PUBLIC_API_URL"
+fi
 
 # h) Summary
 echo "==> Summary"

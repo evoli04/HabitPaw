@@ -101,7 +101,7 @@ Kullanılabilir bayraklar ve ortam değişkenleri:
 - `--web`: `web/` klasörünü sunucudaki `/var/www/habitpaw/` dizinine eşitler (`downloads/` klasörü korunur, silinmez).
 - `--apk <yol>`: Belirtilen Android APK dosyasını `/var/www/habitpaw/downloads/habitpaw-latest.apk` olarak yükler.
 - `--domains "<liste>"`: Boşlukla ayrılmış alan adı listesini (`HABITPAW_DOMAINS`) bootstrap'a iletir ve genel sağlık kontrolü URL'sini günceller.
-- `HABITPAW_SSH_KEY`, `HABITPAW_SSH_HOST`, `HABITPAW_SSH_USER`, `HABITPAW_REMOTE_DIR`, `HABITPAW_WEB_DIR`, `HABITPAW_DOMAINS`: Varsayılan bağlantı ve dizin ayarlarını geçersiz kılar.
+- `HABITPAW_SSH_KEY`, `HABITPAW_SSH_HOST`, `HABITPAW_SSH_USER`, `HABITPAW_REMOTE_DIR`, `HABITPAW_WEB_DIR`, `HABITPAW_DOMAINS`, `HABITPAW_SMOKE`: Varsayılan bağlantı, dizin ve deploy sonrası duman testi (`HABITPAW_SMOKE=1`) ayarlarını geçersiz kılar.
 
 Örnekler:
 ```bash
@@ -182,4 +182,36 @@ sudo -u postgres dropdb --if-exists habitpaw
 sudo -u postgres createdb -O habitpaw habitpaw
 gunzip -c /home/ubuntu/HabitPaw/backups/daily-YYYYMMDD.sql.gz | sudo -u postgres psql -v ON_ERROR_STOP=1 habitpaw
 pm2 start habitpaw-backend
+```
+
+---
+
+## 8. Deploy Sonrası Duman Testi
+
+Canlı veya yerel API'yi uçtan uca (kayıt, profil, alışkanlık, ödül, mağaza, ilerleme, token rotasyonu, parola sıfırlama talebi, veri dışa aktarma ve hesap silme) tek komutla doğrulamak için bağımlılıksız `deploy/smoke-test.mjs` betiğini çalıştırın:
+
+```bash
+node deploy/smoke-test.mjs https://habitpaw.app/api
+```
+
+Deploy sırasında otomatik çalıştırmak için `HABITPAW_SMOKE=1` verin (hata ayıklama için hesabı silmeden bırakmak isterseniz betiği doğrudan `--keep` ile çağırın):
+
+```bash
+HABITPAW_SMOKE=1 ./deploy/deploy.sh --domains "habitpaw.app www.habitpaw.app"
+```
+
+Beklenen çıktı örneği:
+
+```text
+✓ health (18ms)
+✓ auth/register (92ms)
+✓ auth/me (24ms)
+✓ habits/create-and-today (21ms)
+✓ habits/complete-reward-coins (34ms)
+✓ shop/purchase-and-equip (atlandı: bakiye yetersiz) (10ms)
+✓ progress-and-streak (19ms)
+✓ auth/refresh-rotation (104ms)
+✓ auth/forgot-password (503 PASSWORD_RESET_UNAVAILABLE) (11ms)
+✓ auth/me/export (22ms)
+✓ auth/delete-me (96ms)
 ```
