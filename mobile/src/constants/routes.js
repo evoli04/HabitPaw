@@ -11,4 +11,5 @@ export const ROUTES = {
   HABIT_DETAIL: 'HabitDetail',
   EDIT_HABIT: 'EditHabit',
   SHOP: 'Shop',
+  AI_SETTINGS: 'AiSettings',
 };

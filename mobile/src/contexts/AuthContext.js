@@ -1,7 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { apiConfigError } from '../services/apiClient';
+import { subscribeAuthState } from '../services/authEvents';
 import * as authService from '../services/authService';
-import { supabase, supabaseConfigError } from '../services/supabaseClient';
 
 export const AuthContext = createContext(null);
 
@@ -11,22 +12,50 @@ export function AuthProvider({ children }) {
   const [initializing, setInitializing] = useState(true);
   const activeUserIdRef = useRef(null);
 
-  const applySession = useCallback((nextSession) => {
-    const nextUserId = nextSession?.user?.id ?? null;
-    if (activeUserIdRef.current !== nextUserId) {
-      queryClient.clear();
-      activeUserIdRef.current = nextUserId;
-    }
-    setSession(nextSession);
-  }, [queryClient]);
+  const applySession = useCallback(
+    (nextSession) => {
+      const nextUserId = nextSession?.user?.id ?? null;
+      if (activeUserIdRef.current !== nextUserId) {
+        queryClient.clear();
+        activeUserIdRef.current = nextUserId;
+      }
+      setSession(nextSession);
+    },
+    [queryClient],
+  );
 
   useEffect(() => {
     let mounted = true;
 
-    if (supabaseConfigError) {
+    if (apiConfigError) {
       setInitializing(false);
       return undefined;
     }
+
+    const unsubscribe = subscribeAuthState((event) => {
+      if (!mounted) return;
+      if (event.type === 'session') {
+        applySession(event.session);
+        setInitializing(false);
+        return;
+      }
+      if (event.type === 'tokens') {
+        setSession((current) =>
+          current
+            ? {
+                ...current,
+                accessToken: event.tokens.accessToken,
+                refreshToken: event.tokens.refreshToken,
+              }
+            : current,
+        );
+        return;
+      }
+      if (event.type === 'invalidated') {
+        applySession(null);
+        setInitializing(false);
+      }
+    });
 
     authService
       .getSession()
@@ -34,18 +63,9 @@ export function AuthProvider({ children }) {
       .catch(() => mounted && applySession(null))
       .finally(() => mounted && setInitializing(false));
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (mounted) {
-        applySession(nextSession);
-        setInitializing(false);
-      }
-    });
-
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      unsubscribe();
     };
   }, [applySession]);
 
@@ -54,7 +74,7 @@ export function AuthProvider({ children }) {
       session,
       user: session?.user ?? null,
       initializing,
-      configurationError: supabaseConfigError,
+      configurationError: apiConfigError,
       signIn: authService.signIn,
       signUp: authService.signUp,
       signOut: authService.signOut,

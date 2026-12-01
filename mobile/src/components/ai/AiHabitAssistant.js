@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import {
@@ -16,14 +17,27 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ROUTES } from '../../constants/routes';
 import { useAppTheme } from '../../hooks/useAppTheme';
-import { acceptHabitSuggestions, suggestHabits } from '../../services/aiService';
+import {
+  AiNotConfiguredError,
+  acceptHabitSuggestions,
+  suggestHabits,
+} from '../../services/aiService';
 import { createStyles } from './AiHabitAssistant.styles';
 import { syncHabitReminder } from '../../services/notificationService';
 
 const MINUTES = [10, 20, 30, 45];
+const CONFIG_ERROR_CODES = new Set([
+  'LLM_CONFIG_MISSING',
+  'LLM_CONFIG_INVALID',
+  'LLM_INVALID_API_KEY',
+  'LLM_MODEL_NOT_FOUND',
+  'LLM_BASE_URL_FORBIDDEN',
+]);
 
 export default function AiHabitAssistant() {
+  const navigation = useNavigation();
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -36,8 +50,17 @@ export default function AiHabitAssistant() {
   const [loading, setLoading] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [error, setError] = useState('');
+  const [needsConfig, setNeedsConfig] = useState(false);
   const [success, setSuccess] = useState('');
   const dragY = useRef(new Animated.Value(0)).current;
+
+  const openAiSettings = () => {
+    dragY.setValue(0);
+    setError('');
+    setNeedsConfig(false);
+    setVisible(false);
+    navigation.navigate(ROUTES.AI_SETTINGS);
+  };
 
   const close = () => {
     if (!loading && !accepting) {
@@ -74,10 +97,12 @@ export default function AiHabitAssistant() {
     const trimmedGoal = goal.trim();
     if (!trimmedGoal) {
       setError('Önce ulaşmak istediğin hedefi yaz.');
+      setNeedsConfig(false);
       return;
     }
     setLoading(true);
     setError('');
+    setNeedsConfig(false);
     setSuccess('');
     try {
       const response = await suggestHabits({
@@ -89,6 +114,10 @@ export default function AiHabitAssistant() {
       setSelected(response.suggestions?.map((_, index) => index) ?? []);
     } catch (requestError) {
       setError(requestError.message);
+      setNeedsConfig(
+        requestError instanceof AiNotConfiguredError ||
+          CONFIG_ERROR_CODES.has(requestError?.code),
+      );
     } finally {
       setLoading(false);
     }
@@ -183,7 +212,7 @@ export default function AiHabitAssistant() {
                   <View style={styles.introCard}>
                     <Text style={styles.introEmoji}>🐾</Text>
                     <Text style={styles.introText}>
-                      Bana hedefini anlat. Gemini, mevcut rutinlerini de dikkate alarak uygulanabilir öneriler hazırlasın.
+                      Bana hedefini anlat. Yapay zeka, mevcut rutinlerini de dikkate alarak uygulanabilir öneriler hazırlasın.
                     </Text>
                   </View>
                   <Text style={styles.label}>Hedefin nedir?</Text>
@@ -213,6 +242,17 @@ export default function AiHabitAssistant() {
                   </View>
                   {success ? <Text style={styles.success}>{success}</Text> : null}
                   {error ? <Text style={styles.error}>{error}</Text> : null}
+                  {needsConfig ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Yapay Zeka Ayarlarını Aç"
+                      onPress={openAiSettings}
+                      style={({ pressed }) => [styles.settingsCtaButton, pressed && styles.pressed]}
+                    >
+                      <Ionicons name="settings-outline" size={18} color={colors.primary} />
+                      <Text style={styles.settingsCtaText}>Yapay Zeka Ayarlarını Aç</Text>
+                    </Pressable>
+                  ) : null}
                   <Pressable
                     disabled={loading}
                     onPress={generate}

@@ -2,6 +2,7 @@ export function getDisplayName(user, profile) {
   const metadata = user?.user_metadata ?? {};
   const candidates = [
     profile?.name,
+    user?.name,
     metadata.name,
     metadata.full_name,
     metadata.fullName,

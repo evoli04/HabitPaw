@@ -29,7 +29,16 @@ export default function ProfileScreen({ navigation }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [loading, setLoading] = useState(false);
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
+  const profile = profileQuery.data ?? user;
   const displayName = getDisplayName(user, profileQuery.data);
+  const displayEmail = profile?.email || user?.email || 'E-posta bulunamadı';
+  const joinedAt = profile?.createdAt
+    ? new Intl.DateTimeFormat('tr-TR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(new Date(profile.createdAt))
+    : null;
   const { balance } = useCoins();
 
   const logout = async () => {
@@ -50,13 +59,24 @@ export default function ProfileScreen({ navigation }) {
         <View style={styles.hero}>
           <CatCharacter mood="happy" size="small" />
           <Text style={styles.name}>{displayName}</Text>
-          <Text style={styles.email}>{user?.email || 'E-posta bulunamadı'}</Text>
+          <Text style={styles.email}>{displayEmail}</Text>
         </View>
         <View style={styles.info}>
           <Text style={styles.infoTitle}>Profil bilgileri</Text>
-          <Text style={styles.infoText}>
-            Profil düzenleme özelliği backend desteği tamamlandığında kullanıma açılacak.
-          </Text>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>Ad soyad</Text>
+            <Text style={styles.infoValue}>{displayName}</Text>
+          </View>
+          <View style={styles.infoRow}>
+            <Text style={styles.infoLabel}>E-posta</Text>
+            <Text style={styles.infoValue}>{displayEmail}</Text>
+          </View>
+          {joinedAt ? (
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>Katılım tarihi</Text>
+              <Text style={styles.infoValue}>{joinedAt}</Text>
+            </View>
+          ) : null}
         </View>
         <Pressable
           accessibilityRole="button"
@@ -70,6 +90,19 @@ export default function ProfileScreen({ navigation }) {
             <Text style={styles.shopText}>Coinlerinle kedine aksesuar al.</Text>
           </View>
           <View style={styles.shopBalance}><CoinIcon size={24} /><Text style={styles.shopBalanceText}>{balance}</Text></View>
+          <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Yapay Zeka Ayarlarını aç"
+          onPress={() => navigation.navigate(ROUTES.AI_SETTINGS)}
+          style={({ pressed }) => [styles.aiCard, pressed && { opacity: 0.78 }]}
+        >
+          <View style={styles.shopIcon}><Ionicons name="sparkles-outline" size={26} color={colors.primary} /></View>
+          <View style={styles.shopCopy}>
+            <Text style={styles.shopTitle}>Yapay Zeka Ayarları</Text>
+            <Text style={styles.shopText}>Sağlayıcı, model ve API anahtarını yönet.</Text>
+          </View>
           <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
         </Pressable>
         <View style={styles.info}>

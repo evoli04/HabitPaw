@@ -6,6 +6,7 @@ import HabitDetailScreen from '../screens/habits/HabitDetailScreen';
 import { useAppTheme } from '../hooks/useAppTheme';
 import MainTabNavigator from './MainTabNavigator';
 import ShopScreen from '../screens/shop/ShopScreen';
+import AiSettingsScreen from '../screens/settings/AiSettingsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -26,6 +27,7 @@ export default function AppNavigator() {
       <Stack.Screen name={ROUTES.HABIT_DETAIL} component={HabitDetailScreen} options={{ title: 'Alışkanlık detayı' }} />
       <Stack.Screen name={ROUTES.EDIT_HABIT} component={EditHabitScreen} options={{ title: 'Alışkanlığı düzenle' }} />
       <Stack.Screen name={ROUTES.SHOP} component={ShopScreen} options={{ title: 'Paw Mağazası' }} />
+      <Stack.Screen name={ROUTES.AI_SETTINGS} component={AiSettingsScreen} options={{ title: 'Yapay Zeka Ayarları' }} />
     </Stack.Navigator>
   );
 }

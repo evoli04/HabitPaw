@@ -11,7 +11,9 @@
     },
     "android": {
       "softwareKeyboardLayoutMode": "resize",
-      "permissions": ["SCHEDULE_EXACT_ALARM"],
+      "permissions": [
+        "SCHEDULE_EXACT_ALARM"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -30,7 +32,8 @@
           "color": "#6C5CE7",
           "defaultChannel": "habit-reminders"
         }
-      ]
+      ],
+      "expo-secure-store"
     ]
   }
 }
