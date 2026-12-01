@@ -13,7 +13,7 @@ export class AppConfigController {
 
   @Public()
   @Get()
-  @Header('Cache-Control', 'public, max-age=300')
+  @Header('Cache-Control', 'public, max-age=60')
   @ApiOperation({
     summary: 'Public app version and maintenance configuration',
   })

@@ -22,4 +22,4 @@ Base path `/api/ai`. All routes require `Authorization: Bearer <accessToken>`.
 ## Error handling & rate limiting
 
 - Provider/key issues **never** return `401` (mobile treats `401` as an expired session). Invalid keys map to `422 LLM_INVALID_API_KEY`, missing/invalid headers to `400 LLM_CONFIG_MISSING` / `LLM_CONFIG_INVALID` / `LLM_BASE_URL_FORBIDDEN`, timeouts to `504 LLM_TIMEOUT`, provider rate limits to `429 LLM_RATE_LIMITED`, and server throttling to `429 THROTTLED`.
-- Outbound calls respect `LLM_TIMEOUT_MS` (default `35000` ms) and `AiThrottlerGuard` (`AI_THROTTLE_LIMIT` / `AI_THROTTLE_TTL_MS`, keyed by `user.id` when authenticated and IP otherwise).
+- Outbound calls respect `LLM_TIMEOUT_MS` (default `35000` ms) and `AiThrottlerGuard` (`AI_THROTTLE_LIMIT` / `AI_THROTTLE_TTL_MS`, keyed by `user.id` when authenticated and IP otherwise). The `ai` throttler is registered once in `AppModule` (never in `AiModule`) and only `AiThrottlerGuard` enforces it; the global guard skips it, so other routes use the `default` 120/min limit.

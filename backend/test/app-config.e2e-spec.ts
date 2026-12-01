@@ -38,12 +38,12 @@ describe('AppConfig (e2e)', () => {
     }
   });
 
-  it('GET /api/app-config is public, returns contract shape and Cache-Control: public, max-age=300', async () => {
+  it('GET /api/app-config is public, returns contract shape and Cache-Control: public, max-age=60', async () => {
     const res = await request(app.getHttpServer())
       .get('/api/app-config')
       .expect(200);
 
-    expect(res.headers['cache-control']).toBe('public, max-age=300');
+    expect(res.headers['cache-control']).toBe('public, max-age=60');
     expect(res.body).toEqual({
       minSupportedVersion: expect.stringMatching(/^\d+\.\d+\.\d+$/) as string,
       latestVersion: expect.stringMatching(/^\d+\.\d+\.\d+$/) as string,

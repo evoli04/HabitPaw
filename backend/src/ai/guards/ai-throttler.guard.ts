@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { ThrottlerGuard, type ThrottlerRequest } from '@nestjs/throttler';
 import type { AuthenticatedUser } from '../../common/interfaces/authenticated-user.interface';
 
 /**
@@ -9,6 +9,16 @@ import type { AuthenticatedUser } from '../../common/interfaces/authenticated-us
  */
 @Injectable()
 export class AiThrottlerGuard extends ThrottlerGuard {
+  /** Only the named `ai` throttler is enforced here; `default` is global. */
+  protected override handleRequest(
+    requestProps: ThrottlerRequest,
+  ): Promise<boolean> {
+    if (requestProps.throttler.name !== 'ai') {
+      return Promise.resolve(true);
+    }
+    return super.handleRequest(requestProps);
+  }
+
   protected override getTracker(req: Record<string, any>): Promise<string> {
     const user = req.user as AuthenticatedUser | undefined;
     if (user?.id) {
