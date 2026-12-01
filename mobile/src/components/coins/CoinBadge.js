@@ -14,6 +14,7 @@ export default function CoinBadge() {
   return (
     <View
       accessible
+      pointerEvents="none"
       accessibilityLabel={isLoading ? 'Coin bakiyesi yükleniyor' : `Coin bakiyesi: ${balance}`}
       style={[styles.badge, { top: insets.top + 12 }]}
     >

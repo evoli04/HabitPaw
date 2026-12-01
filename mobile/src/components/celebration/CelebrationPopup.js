@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { ActivityIndicator, Animated, Image, Modal, Pressable, Text, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, ActivityIndicator, Animated, Image, Modal, Pressable, Text, View } from 'react-native';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import CoinIcon from '../coins/CoinIcon';
 import { createStyles } from './CelebrationPopup.styles';
@@ -15,13 +16,39 @@ export default function CelebrationPopup({
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const isFocused = useIsFocused();
+  const [reduceMotion, setReduceMotion] = useState(false);
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.72)).current;
   const translateY = useRef(new Animated.Value(24)).current;
   const rotate = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (mounted) setReduceMotion(Boolean(enabled));
+      })
+      .catch(() => undefined);
+    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
+      setReduceMotion(Boolean(enabled));
+    });
+    return () => {
+      mounted = false;
+      subscription?.remove?.();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!visible) return undefined;
+
+    if (!isFocused || reduceMotion) {
+      opacity.setValue(1);
+      scale.setValue(1);
+      translateY.setValue(0);
+      rotate.setValue(0);
+      return undefined;
+    }
 
     opacity.setValue(0);
     scale.setValue(0.72);
@@ -53,7 +80,7 @@ export default function CelebrationPopup({
       entrance.stop();
       celebration.stop();
     };
-  }, [opacity, rotate, scale, translateY, visible]);
+  }, [isFocused, opacity, reduceMotion, rotate, scale, translateY, visible]);
 
   const rotation = rotate.interpolate({
     inputRange: [0, 1],
@@ -103,7 +130,7 @@ export default function CelebrationPopup({
                 onPress={onClose}
                 style={({ pressed }) => [styles.claimButton, pressed && styles.claimButtonPressed]}
               >
-                <Text style={styles.claimButtonText}>Tamam</Text>
+                <Text selectable={false} style={styles.claimButtonText}>Tamam</Text>
               </Pressable>
             ) : (
               <>
@@ -119,7 +146,7 @@ export default function CelebrationPopup({
                   ) : (
                     <>
                       <CoinIcon size={30} />
-                      <Text style={styles.claimButtonText}>{claimLabel}</Text>
+                      <Text selectable={false} style={styles.claimButtonText}>{claimLabel}</Text>
                     </>
                   )}
                 </Pressable>
@@ -130,7 +157,7 @@ export default function CelebrationPopup({
                   onPress={onClose}
                   style={({ pressed }) => [styles.dismissButton, pressed && styles.dismissButtonPressed]}
                 >
-                  <Text style={styles.dismissButtonText}>Şimdi değil</Text>
+                  <Text selectable={false} style={styles.dismissButtonText}>Şimdi değil</Text>
                 </Pressable>
               </>
             )}

@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, Animated, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { getFrequencyLabel } from '../../constants/habits';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { formatReminderTime } from '../../utils/timeUtils';
@@ -12,6 +12,7 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
   const { width } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors, width < 360), [colors, width]);
   const checkScale = useRef(new Animated.Value(1)).current;
+  const [reduceMotion, setReduceMotion] = useState(false);
   const isInactive = habit.isActive === false;
   const streakCount =
     typeof habit.currentStreak === 'number'
@@ -21,7 +22,23 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
         : null;
 
   useEffect(() => {
-    if (!habit.completedToday) {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (mounted) setReduceMotion(Boolean(enabled));
+      })
+      .catch(() => undefined);
+    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
+      setReduceMotion(Boolean(enabled));
+    });
+    return () => {
+      mounted = false;
+      subscription?.remove?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!habit.completedToday || reduceMotion) {
       checkScale.setValue(1);
       return undefined;
     }
@@ -43,7 +60,7 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
     ]);
     animation.start();
     return () => animation.stop();
-  }, [checkScale, habit.completedToday]);
+  }, [checkScale, habit.completedToday, reduceMotion]);
 
   return (
     <View style={[styles.animatedCard, isInactive && styles.inactiveCard]}>

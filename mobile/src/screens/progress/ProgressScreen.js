@@ -8,11 +8,11 @@ import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
 import LoadingScreen from '../../components/common/LoadingScreen';
 import ProgressBarChart from '../../components/progress/ProgressBarChart';
+import { getTabOffset, getTabScrollBottomPadding } from '../../components/habits/tabLayout';
 import { getFrequencyLabel } from '../../constants/habits';
 import { ROUTES } from '../../constants/routes';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { getProgress } from '../../services/progressService';
-import { layout, spacing } from '../../theme/spacing';
 import { createStyles } from './ProgressScreen.styles';
 
 const RANGE_OPTIONS = [
@@ -35,8 +35,8 @@ export default function ProgressScreen({ navigation }) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const tabOffset = Math.max(insets.bottom, 14);
-  const scrollBottomPadding = Math.max(layout.tabBarHeight + tabOffset + spacing.lg, tabOffset + 166);
+  const tabOffset = getTabOffset(insets.bottom);
+  const scrollBottomPadding = getTabScrollBottomPadding();
   const [range, setRange] = useState('week');
 
   const query = useQuery({
@@ -61,7 +61,7 @@ export default function ProgressScreen({ navigation }) {
 
   return (
     <AppBackground>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <SafeAreaView style={[styles.safeArea, { paddingBottom: tabOffset }]} edges={['top']}>
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}
           showsVerticalScrollIndicator={false}

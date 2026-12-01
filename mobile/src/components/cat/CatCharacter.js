@@ -1,5 +1,6 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
-import { Animated, Image, Text, useWindowDimensions, View } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Image, Text, useWindowDimensions, View } from 'react-native';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { createStyles } from './CatCharacter.styles';
 
@@ -14,6 +15,8 @@ const moodImages = {
 function CatCharacter({ mood = 'neutral', size = 'large', animated = true, prominent = false }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const isFocused = useIsFocused();
+  const [reduceMotion, setReduceMotion] = useState(false);
   const isSmall = size === 'small';
   const { width, height } = useWindowDimensions();
   const responsiveSize = prominent
@@ -23,7 +26,25 @@ function CatCharacter({ mood = 'neutral', size = 'large', animated = true, promi
   const scale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
-    if (!animated) {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (mounted) setReduceMotion(Boolean(enabled));
+      })
+      .catch(() => undefined);
+    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
+      setReduceMotion(Boolean(enabled));
+    });
+    return () => {
+      mounted = false;
+      subscription?.remove?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!animated || !isFocused || reduceMotion) {
+      translateY.stopAnimation();
+      scale.stopAnimation();
       translateY.setValue(0);
       scale.setValue(1);
       return undefined;
@@ -67,7 +88,7 @@ function CatCharacter({ mood = 'neutral', size = 'large', animated = true, promi
       translateY.stopAnimation();
       scale.stopAnimation();
     };
-  }, [animated, scale, translateY]);
+  }, [animated, isFocused, reduceMotion, scale, translateY]);
 
   return (
     <View

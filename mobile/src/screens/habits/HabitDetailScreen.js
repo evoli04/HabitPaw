@@ -3,10 +3,10 @@ import { useMemo } from 'react';
 import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import AppButton from '../../components/common/AppButton';
 import AppBackground from '../../components/common/AppBackground';
 import ErrorState from '../../components/common/ErrorState';
 import LoadingScreen from '../../components/common/LoadingScreen';
+import HabitActionButton from '../../components/habits/HabitActionButton';
 import { getFrequencyLabel } from '../../constants/habits';
 import { ROUTES } from '../../constants/routes';
 import { useAppDialog } from '../../contexts/DialogContext';
@@ -160,17 +160,17 @@ export default function HabitDetailScreen({ route, navigation }) {
           </View>
 
           <View style={styles.actions}>
-            <AppButton
+            <HabitActionButton
               title="Düzenle"
               onPress={() => navigation.navigate(ROUTES.EDIT_HABIT, { id })}
             />
-            <AppButton
+            <HabitActionButton
               title={isPaused ? 'Devam ettir' : 'Duraklat'}
               variant="outline"
               loading={toggleActiveMutation.isPending}
               onPress={() => toggleActiveMutation.mutate(isPaused)}
             />
-            <AppButton
+            <HabitActionButton
               title="Alışkanlığı sil"
               variant="outline"
               loading={removeMutation.isPending}

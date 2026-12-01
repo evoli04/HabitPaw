@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import AppButton from '../../components/common/AppButton';
 import AppBackground from '../../components/common/AppBackground';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
@@ -11,7 +10,9 @@ import CatCharacter from '../../components/cat/CatCharacter';
 import CatMoodMessage from '../../components/cat/CatMoodMessage';
 import CelebrationPopup from '../../components/celebration/CelebrationPopup';
 import DailyProgressCard from '../../components/habits/DailyProgressCard';
+import HabitActionButton from '../../components/habits/HabitActionButton';
 import HabitCard from '../../components/habits/HabitCard';
+import { getTabOffset, getTabScrollBottomPadding } from '../../components/habits/tabLayout';
 import { ROUTES } from '../../constants/routes';
 import { useAuth } from '../../hooks/useAuth';
 import { useAppDialog } from '../../contexts/DialogContext';
@@ -22,7 +23,6 @@ import { getProfile } from '../../services/profileService';
 import { syncAllHabitReminders } from '../../services/notificationService';
 import { getDisplayName } from '../../utils/displayName';
 import { useCoins } from '../../contexts/CoinContext';
-import { layout, spacing } from '../../theme/spacing';
 import { createStyles } from './HomeScreen.styles';
 
 export default function HomeScreen({ navigation }) {
@@ -33,8 +33,8 @@ export default function HomeScreen({ navigation }) {
   const insets = useSafeAreaInsets();
   const compact = width < 360 || height < 700;
   const styles = useMemo(() => createStyles(colors, compact), [colors, compact]);
-  const tabOffset = Math.max(insets.bottom, 14);
-  const scrollBottomPadding = Math.max(layout.tabBarHeight + tabOffset + spacing.lg, tabOffset + 166);
+  const tabOffset = getTabOffset(insets.bottom);
+  const scrollBottomPadding = getTabScrollBottomPadding();
   const queryClient = useQueryClient();
   const [activeId, setActiveId] = useState(null);
   const [celebration, setCelebration] = useState(null);
@@ -117,7 +117,7 @@ export default function HomeScreen({ navigation }) {
         onClaim={collectReward}
         onClose={closeCelebration}
       />
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <SafeAreaView style={[styles.safeArea, { paddingBottom: tabOffset }]} edges={['top']}>
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}
           showsVerticalScrollIndicator={false}
@@ -154,8 +154,6 @@ export default function HomeScreen({ navigation }) {
             <EmptyState
               title="İlk alışkanlığını ekleyelim"
               message="Paw, seninle birlikte yeni bir rutin oluşturmaya hazır."
-              actionTitle="Alışkanlık ekle"
-              onAction={() => navigation.navigate(ROUTES.ADD_HABIT)}
             />
           ) : (
             <View style={styles.list}>
@@ -170,7 +168,7 @@ export default function HomeScreen({ navigation }) {
               ))}
             </View>
           )}
-          <AppButton
+          <HabitActionButton
             title="Yeni alışkanlık ekle"
             icon="add"
             onPress={() => navigation.navigate(ROUTES.ADD_HABIT)}

@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -52,7 +53,19 @@ export default function AiHabitAssistant() {
   const [error, setError] = useState('');
   const [needsConfig, setNeedsConfig] = useState(false);
   const [success, setSuccess] = useState('');
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const dragY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const openAiSettings = () => {
     dragY.setValue(0);
@@ -89,7 +102,7 @@ export default function AiHabitAssistant() {
         }
         Animated.spring(dragY, {
           toValue: 0,
-          useNativeDriver: false,
+          useNativeDriver: true,
           tension: 70,
           friction: 10,
         }).start();
@@ -177,20 +190,24 @@ export default function AiHabitAssistant() {
 
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Paw AI alışkanlık asistanını aç"
-        onPress={() => setVisible(true)}
-        style={({ pressed }) => [
-          styles.bubble,
-          { bottom: Math.max(insets.bottom, 14) + 88 },
-          pressed && styles.pressed,
-        ]}
-      >
-        <View style={styles.sparkle}><Text style={styles.sparkleText}>✦</Text></View>
-        <Ionicons name="sparkles" size={25} color={colors.white} />
-        <Text style={styles.bubbleLabel}>Paw AI</Text>
-      </Pressable>
+      {!keyboardVisible ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Paw AI alışkanlık asistanını aç"
+          onPress={() => setVisible(true)}
+          style={({ pressed }) => [
+            styles.bubble,
+            { bottom: Math.max(insets.bottom, 14) + 88 },
+            pressed && styles.pressed,
+          ]}
+        >
+          <View pointerEvents="none" style={styles.sparkle}>
+            <Text selectable={false} style={styles.sparkleText}>✦</Text>
+          </View>
+          <Ionicons name="sparkles" size={25} color={colors.white} />
+          <Text selectable={false} style={styles.bubbleLabel}>Paw AI</Text>
+        </Pressable>
+      ) : null}
 
       <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
         <KeyboardAvoidingView
