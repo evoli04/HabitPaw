@@ -52,17 +52,20 @@ Bu belge, Play Console → **Uygulama içeriği → Veri güvenliği** formunun 
       2. **Kullanıcı Başlatmalı Aktarım İstisnası:** Kullanıcı kendi anahtarını ve hedef sağlayıcısını bizzat seçip isteği tetiklediği için Google Play'in *"user-initiated actions where the user reasonably expects the data to be sent to a third party"* istisnasına dayanarak `Paylaşılıyor = Hayır` seçilebilir.
     - **Tavsiye:** İncelemede sürpriz ret riskini sıfırlamak için yalnızca **Uygulama içi diğer kullanıcı tarafından oluşturulan içerikler** için isteğe bağlı BYOK aktarımını ya açıkça beyan edin ya da uygulama içi inceleme notunda BYOK mekanizmasını açıklayın.
 
-### D) Güvenlik ve Sunucu Kayıtları (IP Adresi ve İstek Günlükleri)
-- **Kaynak:** Caddy erişim logları (`/var/log/caddy/habitpaw-access.log`, 10 MB rotasyon) ve backend hız sınırlama (`AuthThrottlerGuard`, `AiThrottlerGuard` — `req.ip`).
+### D) Güvenlik ve Sunucu Kayıtları (IP Adresi, Erişim Logları ve Giriş Denemesi Sayacı)
+- **Kaynak:** Caddy erişim logları (`/var/log/caddy/habitpaw-access.log`: dosya başına 10 MB rotasyon, en fazla 10 geçmiş dosya), backend erişim logları (`request-timing.middleware.ts`: zaman, `requestId`, yöntem, yol [sorgu dizesi hariç], durum kodu, süre ve kimlikli istekte `userId`; başlık/gövde/parola/BYOK anahtarı loglanmaz; PM2 logları `/etc/logrotate.d/habitpaw-pm2` ile günlük/`maxsize 10M`/en fazla 14 dosya olarak döndürülür), hız sınırlama (`AuthThrottlerGuard`, `AiThrottlerGuard` — `req.ip`) ve bellek içi 15 dakikalık başarısız giriş denemesi sayacı (`LoginAttemptTracker`).
 - **Toplanıyor mu?** **Evet** (geçici teknik güvenlik ve hız sınırlama amacıyla).
 - **Paylaşılıyor mu?** **Hayır**
 - **Zorunlu mu?** **Evet**
 - **İşleme Amaçları:** Güvenlik, sahtekârlık önleme ve uyumluluk (*Fraud prevention, security, and compliance*).
-- *Not:* Uygulama cihazdan GPS/konum izni (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`) **almaz**. Sunucu yalnızca ters vekil (`127.0.0.1` loopback) üzerinden gelen IP'yi hız sınırlama için kullanır; yaklaşık konum çıkarımı yapılmaz.
+- *Not:* Uygulama cihazdan GPS/konum izni (`ACCESS_FINE_LOCATION` / `ACCESS_COARSE_LOCATION`) **almaz**. Sunucu yalnızca ters vekil (`127.0.0.1` loopback) üzerinden gelen IP'yi hız sınırlama için kullanır; yaklaşık konum çıkarımı yapılmaz. `X-Timezone` başlığı ise yalnızca istek anında "bugün" tarihini hesaplamak için kullanılır ve sunucuda saklanmaz.
 
-### E) Toplanmayan / Sunucuda Saklanmayan Veriler
+### E) Toplanmayan / Sunucuda Saklanmayan Veriler ve Yerel Cihaz İşlemleri
 - **BYOK LLM API Anahtarı:** Yalnızca cihazda (`expo-secure-store`) saklanır; öneri isteğinde veya bağlantı testinde seçilen sağlayıcıya geçici olarak iletilir, backend veritabanına kaydedilmez ve loglara yazılmaz.
-- **Parola (açık metin):** Sunucuda yalnızca `scrypt` özeti saklanır; açık parola saklanmaz.
+- **Parola ve sıfırlama kodları:** Sunucuda yalnızca parolaların `scrypt` özeti ve 15 dakika geçerli şifre sıfırlama kodlarının SHA-256 özeti tutulur; açık parola saklanmaz.
+- **Cihazda çevrimdışı önbellek:** Alışkanlık, ilerleme, coin ve mağaza verilerinin bir kopyası çevrimdışı görüntüleme için cihazda en fazla 24 saat tutulur; çıkışta ve hesap silmede temizlenir. Kimlik bilgileri, token'lar ve BYOK anahtarı bu önbelleğe girmez.
+- **Açılışta sürüm/bakım kontrolü (`GET /api/app-config`):** Açılışta ve ön plana dönüşte sürüm/bakım bilgisini okur; sunucuya kişisel veri göndermez.
+- **Yerel bildirimler:** Alışkanlık hatırlatmaları cihazda yerel olarak zamanlanır; sunucudan push bildirim gönderilmez ve push token'ı toplanmaz.
 - **Reklam kimliği, üçüncü taraf analitik, çökme izleyici, rehber, fotoğraf, mikrofon, konum:** **Hiçbiri toplanmaz.**
 
 ---

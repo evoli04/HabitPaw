@@ -63,10 +63,19 @@
       <li><strong>Alışkanlık ve tamamlama verileri:</strong> Oluşturduğunuz alışkanlıkların başlığı, açıklaması, sıklık ayarı (günlük, hafta içi, hafta sonu), hatırlatma saati, aktiflik durumu ve günlük tamamlama tarihleri.</li>
       <li><strong>Sanal kedi, coin ve mağaza kayıtları:</strong> Sanal kedinizin adı (varsayılan olarak Paw), oyun içi coin bakiyeniz, coin işlem geçmişiniz ve kilidini açtığınız/kuşandığınız aksesuar kayıtları.</li>
       <li><strong>Yapay zekâ öneri geçmişi:</strong> Öneri özelliğini kullandığınızda girdiğiniz hedef metni, öneri üretiminde kullanılan özet bağlam, üretilen öneriler ve kullanılan model adı.</li>
-      <li><strong>Oturum ve güvenlik kayıtları:</strong> Oturum yenileme belirteci (refresh token) özetleri, son kullanma tarihleri ile hız sınırlama ve kötüye kullanım önleme amacıyla işlenen IP adresi ve temel istek kayıtları.</li>
+      <li><strong>Oturum, şifre sıfırlama ve güvenlik kayıtları:</strong> Oturum yenileme belirteci (refresh token) özetleri, şifre sıfırlama kodlarının tek yönlü özetleri, e-posta bazlı başarısız giriş denemesi sayacı ve hız sınırlama/güvenlik amaçlı işlenen IP adresi.</li>
+      <li><strong>Sunucu erişim logları:</strong> Her HTTP isteği için zaman damgası, istek kimliği (<code>requestId</code>), HTTP yöntemi, istek yolu (sorgu dizesi hariç), durum kodu, işlem süresi ve oturum açılmışsa kullanıcı kimliği (<code>userId</code>) kaydedilir. İstek başlıkları, istek/yanıt gövdeleri, parolalar ve BYOK yapay zekâ anahtarları hiçbir zaman loglanmaz.</li>
     </ul>
 
-    <h2>3. Yapay Zekâ Anahtarınız (BYOK) Nasıl İşlenir?</h2>
+    <h2>3. Cihazdaki Veriler, Saat Dilimi, Sürüm Kontrolü ve Bildirimler</h2>
+    <ul>
+      <li><strong>Cihazda çevrimdışı önbellek:</strong> İnternet bağlantısı yokken verilerinizi görüntüleyebilmeniz için alışkanlık, ilerleme, coin ve mağaza verilerinin bir kopyası telefonunuzda en fazla <strong>24 saat</strong> boyunca yerel önbellekte tutulur. Oturumdan çıkış yaptığınızda veya hesabınızı sildiğinizde bu önbellek temizlenir. Hesap/kimlik bilgileri, oturum belirteçleri ve BYOK yapay zekâ API anahtarları bu çevrimdışı önbelleğe kesinlikle girmez.</li>
+      <li><strong>Saat dilimi (<code>X-Timezone</code>):</strong> Uygulama, kimlikli isteklerde cihazınızın IANA saat dilimi adını (ör. <code>Europe/Istanbul</code>) iletir. Bu bilgi yalnızca o istek sırasında kullanıcının yerel gününe göre “bugün” hesabını, tamamlama/ödül gününü ve seri ilerlemesini doğru hesaplamak için kullanılır; sunucuda saklanmaz.</li>
+      <li><strong>Açılışta sürüm ve bakım kontrolü:</strong> Uygulama açılışında ve ön plana dönüşte (en fazla 5 dakikada bir) sunucudan minimum desteklenen sürüm, güncel sürüm ve bakım modu durumunu kontrol eder. Bu istek sunucuya hiçbir kişisel veri göndermez.</li>
+      <li><strong>Yerel hatırlatma bildirimleri:</strong> Alışkanlık hatırlatma bildirimleri tamamen cihazınızda yerel olarak zamanlanır; sunucumuzdan anlık (push) bildirim gönderilmez ve push bildirim belirteci toplanmaz.</li>
+    </ul>
+
+    <h2>4. Yapay Zekâ Anahtarınız (BYOK) Nasıl İşlenir?</h2>
     <p>
       HabitPaw “Kendi Anahtarını Getir” (BYOK) mimarisiyle çalışır. Google Gemini, OpenAI, Anthropic Claude veya OpenAI uyumlu özel uç nokta için girdiğiniz API anahtarı <strong>yalnızca mobil cihazınızın güvenli deposunda</strong> (<code>expo-secure-store</code>) saklanır.
     </p>
@@ -74,33 +83,37 @@
       Uygulama içinden yapay zekâ önerisi istediğinizde veya bağlantı testi yaptığınızda, API anahtarınız isteği seçtiğiniz yapay zekâ sağlayıcısına iletmek amacıyla sunucumuz üzerinden geçirilir; ancak sunucu veritabanına <strong>kaydedilmez</strong>, kalıcı olarak <strong>tutulmaz</strong> ve hata/erişim loglarına <strong>yazılmaz</strong>.
     </p>
 
-    <h2>4. İşleme Amaçları ve KVKK m.5 Hukuki Sebepleri</h2>
+    <h2>5. İşleme Amaçları ve KVKK m.5 Hukuki Sebepleri</h2>
     <ul>
       <li><strong>Sözleşmenin kurulması ve ifası (KVKK m.5/2-c):</strong> Üyelik hesabının oluşturulması, giriş/oturum yönetimi, parola sıfırlama kodunun iletilmesi, alışkanlık takibi, coin ve mağaza işlemlerinin yürütülmesi ve talep ettiğiniz yapay zekâ önerilerinin üretilmesi.</li>
       <li><strong>Hukuki yükümlülüklerin yerine getirilmesi (KVKK m.5/2-ç):</strong> Yasal taleplerin ve mevzuattan doğan yükümlülüklerin karşılanması.</li>
-      <li><strong>Meşru menfaat (KVKK m.5/2-f):</strong> Yetkisiz erişimlerin, kaba kuvvet denemelerinin ve sistem kötüye kullanımının hız sınırlama (rate limiting) ve güvenlik kayıtları ile önlenmesi.</li>
+      <li><strong>Meşru menfaat (KVKK m.5/2-f):</strong> Yetkisiz erişimlerin, kaba kuvvet denemelerinin ve sistem kötüye kullanımının hız sınırlama (rate limiting), geçici giriş sayacı ve erişim/güvenlik kayıtları ile önlenmesi.</li>
     </ul>
 
-    <h2>5. Üçüncü Taraflarla Paylaşım ve Aktarım</h2>
+    <h2>6. Üçüncü Taraflarla Paylaşım ve Aktarım</h2>
     <p>Kişisel verileriniz reklam ağlarına, veri simsarlarına veya üçüncü taraf analitik servislerine aktarılmaz ve satılmaz. Verileriniz yalnızca aşağıdaki kapsamda sınırlı hizmet sağlayıcılarla paylaşılır:</p>
     <ul>
       <li><strong>Seçtiğiniz yapay zekâ sağlayıcısı:</strong> Yalnızca siz yapay zekâ önerisi talep ettiğinizde, hedefiniz ve özet alışkanlık bağlamınız seçtiğiniz sağlayıcıya (Gemini, OpenAI, Anthropic veya belirttiğiniz OpenAI uyumlu uç noktaya) iletilir.</li>
       <li><strong>Barındırma ve altyapı sağlayıcısı:</strong> Uygulama sunucusu ve veritabanı altyapısının çalıştırıldığı barındırma hizmeti.</li>
-      <li><strong>E-posta gönderim sağlayıcısı:</strong> Yalnızca “Parolamı unuttum” özelliğini kullandığınızda tek kullanımlık 6 haneli doğrulama kodunu e-posta adresinize iletmek için kullanılır.</li>
+      <li><strong>E-posta gönderim sağlayıcısı (SMTP):</strong> Yalnızca “Parolamı unuttum” özelliğini kullandığınızda tek kullanımlık 6 haneli doğrulama kodunu e-posta adresinize iletmek için kullanılır.</li>
     </ul>
 
-    <h2>6. Saklama Süresi</h2>
-    <p>
-      Hesabınız ve ilişkili verileriniz, siz hesabınızı silene kadar saklanır. Hesabınızı sildiğinizde profiliniz ve ona bağlı tüm kayıtlar canlı veritabanından kalıcı olarak kaldırılır. Sistem felaket kurtarma yedeklerindeki kopyalar en fazla <strong>14 gün</strong> boyunca korunur ve bu sürenin sonunda otomatik olarak silinir.
-    </p>
-
-    <h2>7. Verilerinizi Dışa Aktarma ve Hesabınızı Silme</h2>
+    <h2>7. Saklama Süreleri</h2>
     <ul>
-      <li><strong>Veri dışa aktarma:</strong> Uygulama içinden (Profil / Ayarlar üzerinden veya <code>GET /api/auth/me/export</code> uç noktası aracılığıyla) profilinizi, alışkanlıklarınızı, tamamlamalarınızı, coin işlemlerinizi, mağaza satın alımlarınızı ve yapay zekâ öneri geçmişinizi JSON biçiminde indirebilirsiniz (parola özeti ve oturum belirteçleri hariç tutulur).</li>
+      <li><strong>Hesap ve uygulama verileri:</strong> Hesabınız silinene kadar saklanır. Hesabınızı sildiğinizde profiliniz ve ona bağlı tüm kayıtlar canlı veritabanından kalıcı olarak kaldırılır.</li>
+      <li><strong>Veritabanı yedekleri:</strong> Silme işlemi sonrasında felaket kurtarma yedeklerindeki kopyalar en fazla <strong>14 gün</strong> boyunca korunur ve bu sürenin sonunda otomatik olarak silinir.</li>
+      <li><strong>Sunucu erişim logları:</strong> Ters vekil (Caddy) erişim logları dosya başına <strong>10 MB</strong> sınırıyla döndürülür ve en fazla <strong>10</strong> geçmiş dosya olarak saklanır; uygulama (PM2) logları ise günlük rotasyonla (<code>maxsize 10M</code>) en fazla <strong>14</strong> döndürülmüş dosya boyunca saklanır ve ardından silinir.</li>
+      <li><strong>Geçici güvenlik verileri:</strong> Başarısız giriş denemesi sayacı yalnızca sunucu belleğinde tutulur ve <strong>15 dakikalık</strong> pencere uygular (başarılı girişte veya pencere sonunda sıfırlanır). Şifre sıfırlama kodları <strong>15 dakika</strong> geçerlidir (5 hatalı denemede veya yeni kod istendiğinde geçersizleşir).</li>
+      <li><strong>Cihazdaki çevrimdışı önbellek:</strong> En fazla <strong>24 saat</strong> saklanır; çıkışta ve hesap silmede temizlenir.</li>
+    </ul>
+
+    <h2>8. Verilerinizi Dışa Aktarma ve Hesabınızı Silme</h2>
+    <ul>
+      <li><strong>Veri dışa aktarma:</strong> Uygulama içinden (Profil / Ayarlar üzerinden veya <code>GET /api/auth/me/export</code> uç noktası aracılığıyla) profilinizi, alışkanlıklarınızı, tamamlamalarınızı, coin işlemlerinizi, mağaza satın alımlarınızı ve yapay zekâ öneri geçmişinizi JSON biçiminde indirebilirsiniz (parola özeti, oturum belirteçleri ve sıfırlama kodları hariç tutulur).</li>
       <li><strong>Hesap silme:</strong> Uygulama içinde <strong>Profil → Hesabı Sil</strong> yolunu kullanabilir veya tarayıcınızdan doğrudan <a href="delete-account.html">Hesap Silme sayfası</a> üzerinden hesabınızı kalıcı olarak silebilirsiniz.</li>
     </ul>
 
-    <h2>8. KVKK m.11 Kapsamındaki Haklarınız</h2>
+    <h2>9. KVKK m.11 Kapsamındaki Haklarınız</h2>
     <p>KVKK'nın 11. maddesi uyarınca veri sorumlusuna başvurarak;</p>
     <ul>
       <li>Kişisel verilerinizin işlenip işlenmediğini öğrenme ve işlenmişse buna ilişkin bilgi talep etme,</li>
@@ -113,7 +126,7 @@
     </ul>
     <p>haklarına sahipsiniz. Başvurularınızı <a href="mailto:destek@habitpaw.app">destek@habitpaw.app</a> adresine iletebilirsiniz.</p>
 
-    <h2>9. Değişiklikler</h2>
+    <h2>10. Değişiklikler</h2>
     <p>
       Bu gizlilik politikası gerektiğinde güncellenebilir. Güncel sürüm her zaman bu sayfada yürürlük tarihiyle birlikte yayımlanır.
     </p>
