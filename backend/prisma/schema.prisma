@@ -3,9 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 enum HabitFrequency {
@@ -20,10 +19,12 @@ enum CoinTransactionType {
 }
 
 model Profile {
-  id          String   @id @db.Uuid
-  name        String?
-  coinBalance Int      @default(0) @map("coin_balance")
-  createdAt   DateTime @default(now()) @map("created_at")
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  name         String?
+  coinBalance  Int      @default(0) @map("coin_balance")
+  createdAt    DateTime @default(now()) @map("created_at")
 
   habits            Habit[]
   habitCompletions  HabitCompletion[]
@@ -31,8 +32,23 @@ model Profile {
   aiRecommendations AiRecommendation[]
   coinTransactions  CoinTransaction[]
   shopItems         UserShopItem[]
+  refreshTokens     RefreshToken[]
 
   @@map("profiles")
+}
+
+model RefreshToken {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
 }
 
 model Habit {
@@ -136,7 +152,7 @@ model AiRecommendation {
   goal           String?  @db.VarChar(300)
   requestContext Json     @map("request_context")
   suggestions    Json
-  model          String   @db.VarChar(50)
+  model          String   @db.VarChar(150)
   createdAt      DateTime @default(now()) @map("created_at")
 
   user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)

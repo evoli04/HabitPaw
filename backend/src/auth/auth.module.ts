@@ -1,19 +1,39 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { AuthService } from './auth.service';
-import { AuthController } from './auth.controller';
-import { JwtStrategy } from './strategies/jwt.strategy';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { AuthThrottlerGuard } from './guards/auth-throttler.guard';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { parseTtlToSeconds } from './jwt-ttl.util';
+import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
-  imports: [PassportModule.register({ defaultStrategy: 'jwt' })],
+  imports: [
+    PassportModule.register({ defaultStrategy: 'jwt' }),
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>('JWT_SECRET'),
+        signOptions: {
+          algorithm: 'HS256',
+          expiresIn: parseTtlToSeconds(
+            config.get<string>('JWT_ACCESS_TTL', '15m'),
+            900,
+          ),
+        },
+      }),
+    }),
+  ],
   controllers: [AuthController],
   providers: [
     AuthService,
     JwtStrategy,
+    AuthThrottlerGuard,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
-  exports: [PassportModule, AuthService],
+  exports: [PassportModule, JwtModule, AuthService],
 })
 export class AuthModule {}

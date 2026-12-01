@@ -1,4 +1,12 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -49,7 +57,8 @@ export class ShopController {
   @Put('equipped')
   @ApiOperation({
     summary: 'Put an accessory on, or take the current one off',
-    description: 'Body `{ "itemId": "bow" }` to wear, `{ "itemId": null }` to remove.',
+    description:
+      'Body `{ "itemId": "bow" }` to wear, `{ "itemId": null }` to remove.',
   })
   @ApiOkResponse({ type: ShopCatalogResponseDto })
   setEquipped(

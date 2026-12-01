@@ -32,8 +32,8 @@ export class SuggestHabitsResponseDto {
   recommendationId: string;
 
   @ApiProperty({
-    example: 'gemini-3.5-flash',
-    description: 'Model that produced the suggestions',
+    example: 'gemini:gemini-3.5-flash',
+    description: 'Provider and model that produced the suggestions',
   })
   model: string;
 

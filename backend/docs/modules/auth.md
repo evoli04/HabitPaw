@@ -1,41 +1,36 @@
 # Module: auth
 
-`src/auth/` — verifies Supabase-issued JWTs; provisions local `Profile` rows on first sight of a user; exposes one dev-convenience login endpoint. No production register/login endpoints — see [../../Architecture.md#auth-flow](../../Architecture.md#auth-flow).
+`src/auth/` — self-hosted email + password authentication, HS256 JWT access tokens, rotating opaque refresh tokens with reuse detection, global `JwtAuthGuard`, and per-IP auth throttling.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `auth.module.ts` | registers `PassportModule`, `AuthController`, `AuthService`, `JwtStrategy`; registers `JwtAuthGuard` as the **global** guard (`APP_GUARD`) — every route requires auth unless `@Public()` |
-| `auth.service.ts` | `login(dto)` — proxies Supabase password-grant auth |
-| `auth.controller.ts` | `POST /api/auth/login` (`@Public()`) — dev/testing only |
-| `strategies/jwt.strategy.ts` | Passport strategy: verifies bearer JWT via Supabase JWKS (ES256), returns `AuthenticatedUser` — no database access |
-| `guards/jwt-auth.guard.ts` | extends `AuthGuard('jwt')`; short-circuits to allow when `@Public()` metadata is present on the handler or class |
-| `dto/login.dto.ts` | `{ email, password }` request body for the dev login endpoint. `password` is only checked non-empty — it previously required 6+ chars, which 400'd accounts that Supabase itself accepts (password policy belongs to signup, which Supabase owns). |
-| `dto/login-response.dto.ts` | typed Supabase token response shape (`access_token`, `refresh_token`, `expires_in`, `token_type`, `user`) |
-
-## `JwtStrategy` details
-
-- Extracts bearer token from `Authorization` header (`ExtractJwt.fromAuthHeaderAsBearerToken()`).
-- `algorithms: ['ES256']` — Supabase's default asymmetric signing algorithm.
-- Signing key resolved via a `jwks-rsa` `JwksClient` owned by the strategy against `SUPABASE_JWKS_URL` (read from raw `process.env`, not `ConfigService` — see [Architecture.md known gaps](../../Architecture.md#known-gaps)), cached, rate-limited to 5 req/min. The strategy builds the client itself rather than using `passportJwtSecret` so `onModuleInit` can fetch the keys at startup; otherwise the first authenticated request paid the JWKS fetch (~600 ms). A failed warm-up only logs a warning. The secret provider mirrors `passportJwtSecret`: unparsable token or unknown `kid` → no key → 401.
-- **Does not check `iss`/`aud` claims** — signature validity against the project's JWKS is the only check.
-- `validate(payload)` reads `sub` (Supabase user id) and `email`; returns `{ id: sub, email }`, which Passport attaches to `request.user`. It does not touch the database: the `profiles` row is created by the `on_auth_user_created` trigger when Supabase Auth inserts the user (see [database.md](../database.md)).
-
-## `AuthService.login()` (dev endpoint backing)
-
-Calls `POST {SUPABASE_URL}/auth/v1/token?grant_type=password` with `apikey: SUPABASE_PUBLISHABLE_KEY` and the email/password body. On a non-2xx response throws `UnauthorizedException('Invalid Supabase credentials')`; on success returns the token payload typed as `LoginResponseDto`. Used only by `POST /api/auth/login` — **not** part of the token-verification path used by every other request.
+| `auth.module.ts` | registers `PassportModule`, `JwtModule.registerAsync` (HS256), `AuthController`, `AuthService`, `JwtStrategy`, `AuthThrottlerGuard`, and global `APP_GUARD` (`JwtAuthGuard`) |
+| `auth.controller.ts` | `/api/auth/register`, `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`, `/api/auth/me` |
+| `auth.service.ts` | account creation, password verification, refresh token issuance/rotation/reuse detection, logout, `getMe` |
+| `password.util.ts` | `node:crypto` `scrypt` hashing (`scrypt$16384$8$1$<saltBase64>$<hashBase64>`), `timingSafeEqual`, and `DUMMY_PASSWORD_HASH` for timing parity on unknown emails |
+| `jwt-ttl.util.ts` | parses `JWT_ACCESS_TTL` (e.g. `15m`) into integer seconds |
+| `strategies/jwt.strategy.ts` | Passport HS256 strategy reading `JWT_SECRET` via `ConfigService`; attaches `{ id: payload.sub, email: payload.email }` to `request.user` |
+| `guards/jwt-auth.guard.ts` | global guard extending `AuthGuard('jwt')`; skips routes marked `@Public()` |
+| `guards/auth-throttler.guard.ts` | per-IP fixed-window limiter using `AUTH_THROTTLE_LIMIT` / `AUTH_THROTTLE_TTL_MS`; throws `ThrottlerException` (`429 THROTTLED`) |
+| `dto/*.dto.ts` | validated request DTOs (`register`, `login`, `refresh`, `logout`) and Swagger response DTOs (`auth-response`) |
 
 ## Routes
 
-| Method | Path | Auth | Notes |
-|---|---|---|---|
-| `POST` | `/api/auth/login` | `@Public()` | dev/testing convenience — get a token to paste into Swagger's Authorize dialog. Real clients should use the Supabase SDK directly. |
+All routes are under the global `/api` prefix.
 
-## Related decorators/interfaces (in `common`, not `auth`)
+| Method | Path | Auth | Throttled | Status / Response |
+|---|---|---|---|---|
+| `POST` | `/api/auth/register` | `@Public()` | yes | `201` `{ accessToken, refreshToken, expiresIn, user }` / `409 EMAIL_TAKEN` / `400 VALIDATION_FAILED` |
+| `POST` | `/api/auth/login` | `@Public()` | yes | `200` `{ accessToken, refreshToken, expiresIn, user }` / `401 INVALID_CREDENTIALS` |
+| `POST` | `/api/auth/refresh` | `@Public()` | yes | `200` `{ accessToken, refreshToken, expiresIn }` / `401 REFRESH_TOKEN_REUSED` / `401 INVALID_REFRESH_TOKEN` |
+| `POST` | `/api/auth/logout` | `@Public()` | no | `204` (idempotent) |
+| `GET` | `/api/auth/me` | Bearer JWT | no | `200` `{ id, email, name, coinBalance, createdAt }` |
 
-- `@Public()` — `src/common/decorators/public.decorator.ts`, sets `isPublic` metadata consumed by `JwtAuthGuard`.
-- `@CurrentUser()` — `src/common/decorators/current-user.decorator.ts`, reads `request.user`.
-- `AuthenticatedUser` — `src/common/interfaces/authenticated-user.interface.ts`, `{ id: string; email: string }`.
+## Security details
 
-See [common.md](common.md) for full detail on these.
+- **Password hashing:** `scrypt` (`N=16384, r=8, p=1`, 16-byte random salt, 64-byte derived key), compared with `timingSafeEqual`. Unknown emails still run one `scrypt` verification against `DUMMY_PASSWORD_HASH` and return the same `401 INVALID_CREDENTIALS` error message.
+- **Refresh tokens:** 32 random bytes encoded as `base64url`, returned once to the client; only the SHA-256 hex digest is stored in `refresh_tokens`.
+- **Rotation & reuse detection:** `POST /api/auth/refresh` atomically revokes the presented token and creates a replacement inside a Prisma transaction. If an already-revoked token is presented (including under concurrent races), **all** active refresh tokens for that user are revoked and `401 REFRESH_TOKEN_REUSED` is returned.
+- **`request.user` compatibility:** `JwtStrategy.validate()` returns `AuthenticatedUser { id, email }`, matching `@CurrentUser()` across all domain controllers.

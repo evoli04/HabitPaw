@@ -1,21 +1,19 @@
-import * as Joi from "joi";
+import * as Joi from 'joi';
 
 export const envValidationSchema = Joi.object({
-    NODE_ENV: Joi.string().valid("production", "development", "test").required(),
-    PORT: Joi.number().default(3000),
-    DATABASE_URL: Joi.string().required(),
-    DIRECT_URL: Joi.string().required(),
-    SUPABASE_URL: Joi.string().required(),
-    SUPABASE_JWKS_URL: Joi.string().required(),
-    SUPABASE_PUBLISHABLE_KEY: Joi.string().required(),
-    GEMINI_API_KEY: Joi.string().required(),
-    GEMINI_MODEL: Joi.string().required(),
-    GEMINI_THINKING_LEVEL: Joi.string()
-        .valid("MINIMAL", "LOW", "MEDIUM", "HIGH", "")
-        .default("MINIMAL"),
-    AI_THROTTLE_LIMIT: Joi.number().default(5),
-    AI_THROTTLE_TTL_MS: Joi.number().default(3600000),
-    CORS_ORIGIN: Joi.string().default("*"),
-    SWAGGER_ENABLED: Joi.bool().default(true),
-    PERF_LOG: Joi.bool().default(false),
-})
+  NODE_ENV: Joi.string().valid('production', 'development', 'test').required(),
+  HOST: Joi.string().default('0.0.0.0'),
+  PORT: Joi.number().integer().min(1).max(65535).default(3000),
+  DATABASE_URL: Joi.string().required(),
+  JWT_SECRET: Joi.string().min(32).required(),
+  JWT_ACCESS_TTL: Joi.string().default('15m'),
+  JWT_REFRESH_TTL_DAYS: Joi.number().integer().min(1).default(30),
+  AUTH_THROTTLE_LIMIT: Joi.number().integer().min(1).default(10),
+  AUTH_THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(60000),
+  AI_THROTTLE_LIMIT: Joi.number().integer().min(1).default(5),
+  AI_THROTTLE_TTL_MS: Joi.number().integer().min(1000).default(3600000),
+  LLM_TIMEOUT_MS: Joi.number().integer().min(1000).default(35000),
+  LLM_ALLOW_PRIVATE_BASE_URL: Joi.bool().default(false),
+  SWAGGER_ENABLED: Joi.bool().default(false),
+  PERF_LOG: Joi.bool().default(false),
+});

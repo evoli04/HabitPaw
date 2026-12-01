@@ -48,12 +48,14 @@ export class CoinsService {
     return {
       balance: profile?.coinBalance ?? 0,
       habitReward: HABIT_REWARD,
-      recentTransactions: (profile?.coinTransactions ?? []).map((transaction) => ({
-        ...transaction,
-        rewardDate: transaction.rewardDate
-          ? toIsoDate(transaction.rewardDate)
-          : null,
-      })),
+      recentTransactions: (profile?.coinTransactions ?? []).map(
+        (transaction) => ({
+          ...transaction,
+          rewardDate: transaction.rewardDate
+            ? toIsoDate(transaction.rewardDate)
+            : null,
+        }),
+      ),
     };
   }
 

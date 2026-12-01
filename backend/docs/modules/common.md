@@ -1,19 +1,21 @@
 # Module: common
 
-`src/common/` — cross-cutting decorators, shared interfaces, and the health check. Not a NestJS `Module` itself; its pieces are imported directly by other modules, and `HealthController` is registered straight on `AppModule`.
+`src/common/` — cross-cutting decorators, shared interfaces, error handling, validation pipe, request timing middleware, and health check.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `decorators/public.decorator.ts` | `@Public()` — `SetMetadata(IS_PUBLIC_KEY = 'isPublic', true)`. Consumed by `JwtAuthGuard` (see [auth.md](auth.md)) to exempt a route/controller from the global auth guard. |
-| `decorators/current-user.decorator.ts` | `@CurrentUser()` — param decorator, returns `request.user` typed as `AuthenticatedUser`. Only valid on authenticated routes (i.e. not combined with `@Public()`), since `request.user` is set by the JWT strategy. |
-| `interfaces/authenticated-user.interface.ts` | `AuthenticatedUser { id: string; email: string }` — shape of `request.user` after successful JWT validation. `id` is the Supabase `auth.users` id / `Profile.id`. |
-| `health/health.controller.ts` | `GET /api/health` → `{ status: 'ok' }`, `@Public()`, `@ApiTags('health')`. Registered directly in `AppModule.controllers` (no separate `HealthModule`). Used for uptime checks / load balancer probes. |
+| `exceptions/api.exception.ts` | `ApiException(statusCode, code, message)` — structured HTTP exception for contract error codes |
+| `filters/api-exception.filter.ts` | global `APP_FILTER` normalizing every error to `{ statusCode, code, message }`; maps `ThrottlerException` → `429 THROTTLED`, validation arrays → `400 VALIDATION_FAILED`, and masks `500` internals without logging headers or bodies |
+| `pipes/validation.pipe.ts` | `createValidationPipe()` — `whitelist`, `forbidNonWhitelisted`, `transform`, and custom `exceptionFactory` throwing `400 VALIDATION_FAILED` |
+| `middleware/request-timing.middleware.ts` | optional `PERF_LOG=true` middleware logging `<METHOD> <PATH> <STATUS> <DURATION>ms` (no query strings, headers, or bodies) |
+| `decorators/public.decorator.ts` | `@Public()` — exempts a route/controller from the global `JwtAuthGuard` |
+| `decorators/current-user.decorator.ts` | `@CurrentUser()` — reads `request.user` typed as `AuthenticatedUser` |
+| `interfaces/authenticated-user.interface.ts` | `AuthenticatedUser { id: string; email: string }` (`id` = `Profile.id`) |
+| `health/health.controller.ts` | `GET /api/health` → `{ status: 'ok' }` (`@Public()`, no DB query) |
 
 ## Usage pattern
-
-A protected controller looks like:
 
 ```ts
 @Get()
@@ -21,5 +23,3 @@ findAll(@CurrentUser() user: AuthenticatedUser) {
   return this.service.findAll(user.id);
 }
 ```
-
-A public one adds `@Public()` at the method or class level and omits `@CurrentUser()` (there's no guaranteed `request.user` to read).

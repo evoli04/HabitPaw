@@ -31,7 +31,8 @@ export class ProgressPointDto {
 
   @ApiProperty({
     example: 67,
-    description: 'Rounded completed/scheduled × 100. 0 when nothing was scheduled.',
+    description:
+      'Rounded completed/scheduled × 100. 0 when nothing was scheduled.',
   })
   percent: number;
 }
@@ -61,7 +62,10 @@ export class ProgressHabitDto {
 }
 
 export class ProgressSummaryDto {
-  @ApiProperty({ example: 18, description: 'Sum of every day’s scheduled count' })
+  @ApiProperty({
+    example: 18,
+    description: 'Sum of every day’s scheduled count',
+  })
   scheduled: number;
 
   @ApiProperty({ example: 13 })
@@ -117,10 +121,16 @@ export class ProgressResponseDto {
   @ApiProperty({ enum: ProgressRange, example: ProgressRange.week })
   range: ProgressRange;
 
-  @ApiProperty({ example: '2026-08-05', description: 'First day in `points`, inclusive' })
+  @ApiProperty({
+    example: '2026-08-05',
+    description: 'First day in `points`, inclusive',
+  })
   startDate: string;
 
-  @ApiProperty({ example: '2026-08-11', description: 'Last day in `points` — always today' })
+  @ApiProperty({
+    example: '2026-08-11',
+    description: 'Last day in `points` — always today',
+  })
   endDate: string;
 
   @ApiProperty({
@@ -136,7 +146,8 @@ export class ProgressResponseDto {
 
   @ApiProperty({
     type: [ProgressPointDto],
-    description: 'One entry per day, oldest first. Ready to feed a bar or line chart.',
+    description:
+      'One entry per day, oldest first. Ready to feed a bar or line chart.',
   })
   points: ProgressPointDto[];
 

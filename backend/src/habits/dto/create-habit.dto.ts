@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 import { HabitFrequency } from '@prisma/client';
 
 export class CreateHabitDto {
@@ -19,7 +25,10 @@ export class CreateHabitDto {
   @IsEnum(HabitFrequency)
   frequency?: HabitFrequency;
 
-  @ApiPropertyOptional({ example: '08:00', description: 'HH:mm 24-hour format' })
+  @ApiPropertyOptional({
+    example: '08:00',
+    description: 'HH:mm 24-hour format',
+  })
   @IsOptional()
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, {
     message: 'reminderTime must be in HH:mm format',

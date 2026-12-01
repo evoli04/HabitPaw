@@ -1,25 +1,20 @@
 # Module: prisma
 
-`src/prisma/` — wraps `PrismaClient` as an injectable, globally-available NestJS provider.
+`src/prisma/` — wraps `PrismaClient` as a global injectable NestJS provider.
 
 ## Files
 
 | File | Role |
 |---|---|
-| `prisma.module.ts` | `@Global()` module, provides/exports `PrismaService` — any module can inject it without importing `PrismaModule` |
+| `prisma.module.ts` | `@Global()` module providing/exporting `PrismaService` |
 | `prisma.service.ts` | `PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy` |
 
-## Lifecycle
+## Lifecycle & logging
 
-```ts
-async onModuleInit() { this.$connect(); }
-async onModuleDestroy() { this.$disconnect(); }
-```
-
-Both calls are **not awaited** despite the methods being `async` — a known gap (see [../../Architecture.md#known-gaps](../../Architecture.md#known-gaps)). ESLint's `no-floating-promises` is set to `warn` in this repo, not `error`, so this doesn't fail lint/CI.
+- `onModuleInit()` awaits `this.$connect()` so connection setup happens at boot instead of on the first user request.
+- `onModuleDestroy()` awaits `this.$disconnect()`.
+- When `PERF_LOG=true` (read via `ConfigService`), Prisma emits query events and `PrismaService` logs only `event.duration` and parameterized `event.query` — never `event.params`.
 
 ## Schema
 
-Full model reference: [../database.md](../database.md).
-
-Two connection strings are used (see `Architecture.md` env var table): `DATABASE_URL` (pooled, transaction mode, runtime) and `DIRECT_URL` (session mode, used by `prisma migrate`).
+Full model reference: [../database.md](../database.md). Uses a single `DATABASE_URL` pointing at PostgreSQL 14+.

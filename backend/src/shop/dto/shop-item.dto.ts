@@ -31,7 +31,8 @@ export class ShopItemDto {
 
   @ApiProperty({
     example: false,
-    description: 'Caller is currently wearing this. At most one item is equipped.',
+    description:
+      'Caller is currently wearing this. At most one item is equipped.',
   })
   equipped: boolean;
 }

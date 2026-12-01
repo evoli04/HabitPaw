@@ -1,63 +1,87 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { HabitFrequency, Prisma } from '@prisma/client';
-import { Type, type Schema } from '@google/genai';
+import { z } from 'zod';
+import { ApiException } from '../common/exceptions/api.exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { HabitsService } from '../habits/habits.service';
-import { GeminiService } from './gemini.service';
 import { ExperienceLevel, SuggestHabitsDto } from './dto/suggest-habits.dto';
 import {
   HabitSuggestionDto,
   SuggestHabitsResponseDto,
 } from './dto/habit-suggestion.dto';
+import { TestConnectionResponseDto } from './dto/test-connection.dto';
+import { LlmProviderFactory } from './llm/llm-provider.factory';
+import type { LlmConfig } from './llm/llm.types';
 
 const MAX_SUGGESTIONS = 3;
+const MAX_OUTPUT_TOKENS = 4000;
 const REMINDER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Mirrors HabitSuggestionDto — Gemini is constrained to this shape in JSON mode. */
-const SUGGESTIONS_SCHEMA: Schema = {
-  type: Type.OBJECT,
+const HABIT_FREQUENCIES = Object.values(HabitFrequency) as [
+  HabitFrequency,
+  ...HabitFrequency[],
+];
+
+const RawSuggestionSchema = z.object({
+  title: z.string(),
+  description: z.string(),
+  frequency: z.enum(HABIT_FREQUENCIES),
+  reminderTime: z.string().nullable().optional(),
+  reason: z.string(),
+});
+
+const SuggestionsResponseSchema = z.object({
+  suggestions: z.array(RawSuggestionSchema),
+});
+
+type RawSuggestion = z.infer<typeof RawSuggestionSchema>;
+
+const SUGGESTIONS_JSON_SCHEMA: Record<string, unknown> = {
+  type: 'object',
   properties: {
     suggestions: {
-      type: Type.ARRAY,
+      type: 'array',
       items: {
-        type: Type.OBJECT,
+        type: 'object',
         properties: {
-          title: { type: Type.STRING },
-          description: { type: Type.STRING },
-          frequency: { type: Type.STRING, enum: Object.values(HabitFrequency) },
-          reminderTime: { type: Type.STRING },
-          reason: { type: Type.STRING },
+          title: { type: 'string' },
+          description: { type: 'string' },
+          frequency: { type: 'string', enum: Object.values(HabitFrequency) },
+          reminderTime: { type: 'string' },
+          reason: { type: 'string' },
         },
         required: ['title', 'description', 'frequency', 'reason'],
+        additionalProperties: false,
       },
     },
   },
   required: ['suggestions'],
+  additionalProperties: false,
 };
 
-interface RawSuggestion {
-  title?: unknown;
-  description?: unknown;
-  frequency?: unknown;
-  reminderTime?: unknown;
-  reason?: unknown;
-}
+const SYSTEM_PROMPT = `Sen HabitPaw uygulamasının alışkanlık koçusun. Kullanıcının hedefine uygun,
+somut ve ölçülebilir en fazla ${MAX_SUGGESTIONS} alışkanlık öner.
+
+Kurallar:
+- Mevcut alışkanlıkları tekrar etme, onları tamamlayan yeni öneriler ver.
+- title en fazla 100 karakter, description en fazla 500 karakter olsun.
+- frequency yalnızca ${Object.values(HabitFrequency).join(', ')} değerlerinden biri olsun.
+- reminderTime verirsen 24 saatlik HH:mm formatında olsun, emin değilsen alanı boş bırak.
+- Tüm metinler Türkçe olsun.
+- Yanıtı yalnızca geçerli JSON nesnesi olarak döndür.`;
 
 @Injectable()
 export class AiService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly gemini: GeminiService,
+    private readonly llm: LlmProviderFactory,
     private readonly habits: HabitsService,
   ) {}
 
   async suggestHabits(
     userId: string,
     dto: SuggestHabitsDto,
+    llmConfig: LlmConfig,
   ): Promise<SuggestHabitsResponseDto> {
     const existingHabits = await this.prisma.habit.findMany({
       where: { userId, isActive: true },
@@ -66,12 +90,19 @@ export class AiService {
       take: 20,
     });
 
-    const prompt = buildPrompt(dto, existingHabits);
-    const raw = await this.gemini.generateJson<{
-      suggestions?: RawSuggestion[];
-    }>(prompt, SUGGESTIONS_SCHEMA);
+    const userPrompt = buildUserPrompt(dto, existingHabits);
+    const result = await this.llm.generateJson(
+      {
+        system: SYSTEM_PROMPT,
+        user: userPrompt,
+        schema: SuggestionsResponseSchema,
+        jsonSchema: SUGGESTIONS_JSON_SCHEMA,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+      },
+      llmConfig,
+    );
 
-    const suggestions = (raw.suggestions ?? [])
+    const suggestions = result.data.suggestions
       .map(normalizeSuggestion)
       .filter(
         (suggestion): suggestion is HabitSuggestionDto => suggestion !== null,
@@ -79,10 +110,14 @@ export class AiService {
       .slice(0, MAX_SUGGESTIONS);
 
     if (suggestions.length === 0) {
-      throw new BadRequestException(
+      throw new ApiException(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'LLM_BAD_OUTPUT',
         'AI could not produce a usable habit suggestion for this goal',
       );
     }
+
+    const storedModel = `${llmConfig.provider}:${result.model}`;
 
     const recommendation = await this.prisma.aiRecommendation.create({
       data: {
@@ -96,15 +131,28 @@ export class AiService {
           existingHabitTitles: existingHabits.map((habit) => habit.title),
         },
         suggestions: suggestions as unknown as Prisma.InputJsonValue,
-        model: this.gemini.model,
+        model: storedModel,
       },
       select: { id: true },
     });
 
     return {
       recommendationId: recommendation.id,
-      model: this.gemini.model,
+      model: storedModel,
       suggestions,
+    };
+  }
+
+  async testConnection(
+    llmConfig: LlmConfig,
+  ): Promise<TestConnectionResponseDto> {
+    const start = Date.now();
+    const result = await this.llm.ping(llmConfig);
+    return {
+      ok: true,
+      provider: llmConfig.provider,
+      model: result.model,
+      latencyMs: Date.now() - start,
     };
   }
 
@@ -118,8 +166,13 @@ export class AiService {
       where: { id: recommendationId, userId },
       select: { suggestions: true },
     });
-    if (!recommendation)
-      throw new NotFoundException('Recommendation not found');
+    if (!recommendation) {
+      throw new ApiException(
+        HttpStatus.NOT_FOUND,
+        'NOT_FOUND',
+        'Recommendation not found',
+      );
+    }
 
     const stored =
       recommendation.suggestions as unknown as HabitSuggestionDto[];
@@ -127,7 +180,9 @@ export class AiService {
 
     const invalid = unique.filter((index) => index >= stored.length);
     if (invalid.length > 0) {
-      throw new BadRequestException(
+      throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        'BAD_REQUEST',
         `Suggestion index out of range: ${invalid.join(', ')}`,
       );
     }
@@ -149,7 +204,7 @@ export class AiService {
   }
 }
 
-function buildPrompt(
+function buildUserPrompt(
   dto: SuggestHabitsDto,
   existingHabits: { title: string; frequency: HabitFrequency }[],
 ): string {
@@ -159,23 +214,13 @@ function buildPrompt(
         .join('\n')
     : '- (kullanıcının henüz alışkanlığı yok)';
 
-  return `Sen HabitPaw uygulamasının alışkanlık koçusun. Kullanıcının hedefine uygun,
-somut ve ölçülebilir en fazla ${MAX_SUGGESTIONS} alışkanlık öner.
-
-Kullanıcının hedefi: "${dto.goal}"
+  return `Kullanıcının hedefi: "${dto.goal}"
 Günlük ayırabileceği süre: ${dto.dailyMinutes ? `${dto.dailyMinutes} dakika` : 'belirtilmedi'}
 Deneyim seviyesi: ${dto.level ?? ExperienceLevel.beginner}
 Ek notlar: ${dto.notes ?? 'yok'}
 
 Kullanıcının hâlihazırda takip ettiği alışkanlıklar:
-${existing}
-
-Kurallar:
-- Mevcut alışkanlıkları tekrar etme, onları tamamlayan yeni öneriler ver.
-- title en fazla 100 karakter, description en fazla 500 karakter olsun.
-- frequency yalnızca ${Object.values(HabitFrequency).join(', ')} değerlerinden biri olsun.
-- reminderTime verirsen 24 saatlik HH:mm formatında olsun, emin değilsen alanı boş bırak.
-- Tüm metinler Türkçe olsun.`;
+${existing}`;
 }
 
 function normalizeSuggestion(raw: RawSuggestion): HabitSuggestionDto | null {
@@ -184,10 +229,8 @@ function normalizeSuggestion(raw: RawSuggestion): HabitSuggestionDto | null {
   const reason = asTrimmedString(raw.reason);
   if (!title || !description || !reason) return null;
 
-  const frequency = Object.values(HabitFrequency).includes(
-    raw.frequency as HabitFrequency,
-  )
-    ? (raw.frequency as HabitFrequency)
+  const frequency = Object.values(HabitFrequency).includes(raw.frequency)
+    ? raw.frequency
     : HabitFrequency.daily;
 
   const reminderTime = asTrimmedString(raw.reminderTime);

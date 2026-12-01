@@ -3,10 +3,10 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Prisma, PrismaClient } from '@prisma/client';
-
-const perfLogEnabled = process.env.PERF_LOG === 'true';
 
 @Injectable()
 export class PrismaService
@@ -14,11 +14,19 @@ export class PrismaService
   implements OnModuleInit, OnModuleDestroy
 {
   private readonly logger = new Logger('PrismaQuery');
+  private readonly perfLogEnabled: boolean;
 
-  constructor() {
+  constructor(@Optional() configService?: ConfigService) {
+    const perfLogEnabled =
+      configService?.get<boolean>('PERF_LOG') ??
+      process.env.PERF_LOG === 'true';
+
     super(perfLogEnabled ? { log: [{ emit: 'event', level: 'query' }] } : {});
+    this.perfLogEnabled = perfLogEnabled;
 
-    if (perfLogEnabled) {
+    if (this.perfLogEnabled) {
+      // Intentionally log only query duration and parameterized SQL text —
+      // never `event.params`, request headers, or request bodies.
       this.$on('query', (event: Prisma.QueryEvent) => {
         this.logger.log(`${event.duration}ms ${event.query}`);
       });
@@ -27,14 +35,12 @@ export class PrismaService
 
   /**
    * Awaited on purpose: without it Nest finishes booting while the connection
-   * is still being established, and the first request pays the setup cost
-   * (measured at ~1.1 s against the Frankfurt pooler). Connecting at startup
-   * moves that off the first user's request.
+   * is still being established, and the first request pays the setup cost.
    */
   async onModuleInit() {
     const start = Date.now();
     await this.$connect();
-    if (perfLogEnabled) {
+    if (this.perfLogEnabled) {
       this.logger.log(`$connect took ${Date.now() - start}ms`);
     }
   }

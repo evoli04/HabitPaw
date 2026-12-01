@@ -3,7 +3,8 @@ import { ApiProperty } from '@nestjs/swagger';
 export class ClaimRewardResponseDto {
   @ApiProperty({
     example: 30,
-    description: 'Coins added by this call. 0 when the reward was already taken.',
+    description:
+      'Coins added by this call. 0 when the reward was already taken.',
   })
   awarded: number;
 

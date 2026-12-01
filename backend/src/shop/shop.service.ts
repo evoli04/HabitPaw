@@ -100,7 +100,9 @@ export class ShopService {
         select: { id: true },
       });
       if (!owned) {
-        throw new BadRequestException('Sahip olmadığın bir aksesuarı kuşanamazsın');
+        throw new BadRequestException(
+          'Sahip olmadığın bir aksesuarı kuşanamazsın',
+        );
       }
     }
 
