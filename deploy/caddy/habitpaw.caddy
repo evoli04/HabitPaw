@@ -1,17 +1,55 @@
-# HabitPaw backend reverse proxy (/etc/caddy/sites/habitpaw.caddy).
-#
-# To switch to a custom domain with automatic HTTPS (Let's Encrypt) later:
-# 1. Point the domain's DNS A record to 92.5.114.10.
-# 2. Replace `http://92.5.114.10` below with your domain name (without `http://`), e.g.:
-#      habitpaw.harmony.engineer {
-#          encode zstd gzip
-#          reverse_proxy 127.0.0.1:3002
-#      }
-# 3. Validate and reload Caddy on the server:
-#      sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-#      sudo systemctl reload caddy
+# HabitPaw Caddy site template (/etc/caddy/sites/habitpaw.caddy).
+# Rendered by deploy/server-bootstrap.sh using HABITPAW_DOMAINS
+# (space-separated, e.g. "habitpaw.app www.habitpaw.app" or "92-5-114-10.sslip.io").
 
+__HABITPAW_WWW_REDIRECT__
+__HABITPAW_PRIMARY_DOMAINS__ {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()"
+		-Server
+	}
+
+	request_body {
+		max_size 1MB
+	}
+
+	log {
+		output file /var/log/caddy/habitpaw-access.log {
+			roll_size 10mb
+			roll_keep 10
+		}
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3002
+	}
+
+	handle {
+		root * /var/www/habitpaw
+		try_files {path} {path}.html
+		file_server
+	}
+
+	handle_errors {
+		@notfound expression {err.status_code} == 404
+		handle @notfound {
+			root * /var/www/habitpaw
+			rewrite * /404.html
+			file_server
+		}
+	}
+}
+
+# Transition block for direct IP access (API only, while existing mobile builds migrate to HTTPS domain)
 http://92.5.114.10 {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:3002
+	handle /api/* {
+		reverse_proxy 127.0.0.1:3002
+	}
 }

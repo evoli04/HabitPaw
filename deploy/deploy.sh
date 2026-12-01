@@ -1,35 +1,46 @@
 #!/usr/bin/env bash
-# Local deploy script for HabitPaw backend. Safe to invoke from any cwd.
+# Local deploy script for HabitPaw backend, static web site, and Android APK.
+# Safe to invoke from any cwd.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 BACKEND_DIR="${REPO_ROOT}/backend"
+WEB_DIR="${REPO_ROOT}/web"
 
 HABITPAW_SSH_KEY="${HABITPAW_SSH_KEY:-$HOME/.ssh/ssh-key-2026-06-12.key}"
 HABITPAW_SSH_HOST="${HABITPAW_SSH_HOST:-92.5.114.10}"
 HABITPAW_SSH_USER="${HABITPAW_SSH_USER:-ubuntu}"
 HABITPAW_REMOTE_DIR="${HABITPAW_REMOTE_DIR:-/home/ubuntu/HabitPaw/backend}"
+HABITPAW_WEB_DIR="${HABITPAW_WEB_DIR:-/var/www/habitpaw}"
+HABITPAW_DOMAINS="${HABITPAW_DOMAINS:-}"
 
 DRY_RUN=false
 SKIP_BUILD=false
 BOOTSTRAP=false
+DEPLOY_WEB=false
+APK_PATH=""
 
 usage() {
   cat <<EOF
-Usage: $(basename "$0") [--dry-run] [--skip-build] [--bootstrap]
+Usage: $(basename "$0") [--dry-run] [--skip-build] [--bootstrap] [--web] [--apk <path>] [--domains "<list>"]
 
 Flags:
-  --dry-run     Print the deployment plan without making any changes.
-  --skip-build  Skip local npm ci, prisma generate, and npm run build.
-  --bootstrap   Copy and run deploy/server-bootstrap.sh and Caddy site config first.
-  -h, --help    Show this help message.
+  --dry-run           Print the deployment plan without making any changes or SSH connections.
+  --skip-build        Skip local npm ci, prisma generate, and npm run build.
+  --bootstrap         Copy and run deploy/server-bootstrap.sh and Caddy site config first.
+  --web               Sync web/ static site to ${HABITPAW_WEB_DIR}/ (preserving downloads/).
+  --apk <path>        Upload Android APK to ${HABITPAW_WEB_DIR}/downloads/habitpaw-latest.apk.
+  --domains "<list>"  Space-separated domain list passed as HABITPAW_DOMAINS to bootstrap.
+  -h, --help          Show this help message.
 
 Environment overrides:
   HABITPAW_SSH_KEY     (default: $HOME/.ssh/ssh-key-2026-06-12.key)
   HABITPAW_SSH_HOST    (default: 92.5.114.10)
   HABITPAW_SSH_USER    (default: ubuntu)
   HABITPAW_REMOTE_DIR  (default: /home/ubuntu/HabitPaw/backend)
+  HABITPAW_WEB_DIR     (default: /var/www/habitpaw)
+  HABITPAW_DOMAINS     (default: 92-5-114-10.sslip.io during bootstrap)
 EOF
 }
 
@@ -46,6 +57,26 @@ while [[ $# -gt 0 ]]; do
     --bootstrap)
       BOOTSTRAP=true
       shift
+      ;;
+    --web)
+      DEPLOY_WEB=true
+      shift
+      ;;
+    --apk)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "ERROR: --apk requires a file path argument" >&2
+        exit 1
+      fi
+      APK_PATH="$2"
+      shift 2
+      ;;
+    --domains)
+      if [[ $# -lt 2 || -z "${2:-}" ]]; then
+        echo "ERROR: --domains requires a non-empty domain list" >&2
+        exit 1
+      fi
+      HABITPAW_DOMAINS="$2"
+      shift 2
       ;;
     -h|--help)
       usage
@@ -66,6 +97,28 @@ SSH_OPTS=(
   -o BatchMode=yes
 )
 
+# Determine primary public health URL (HTTPS domain when provided, else transition IP)
+PRIMARY_PUBLIC_DOMAIN=""
+if [[ -n "$HABITPAW_DOMAINS" ]]; then
+  read -r -a _domains <<< "$HABITPAW_DOMAINS"
+  for _d in "${_domains[@]}"; do
+    [[ -z "$_d" ]] && continue
+    if [[ "$_d" != www.* ]]; then
+      PRIMARY_PUBLIC_DOMAIN="$_d"
+      break
+    fi
+  done
+  if [[ -z "$PRIMARY_PUBLIC_DOMAIN" && ${#_domains[@]} -gt 0 ]]; then
+    PRIMARY_PUBLIC_DOMAIN="${_domains[0]}"
+  fi
+fi
+
+if [[ -n "$PRIMARY_PUBLIC_DOMAIN" ]]; then
+  PUBLIC_HEALTH_URL="https://${PRIMARY_PUBLIC_DOMAIN}/api/health"
+else
+  PUBLIC_HEALTH_URL="http://${HABITPAW_SSH_HOST}/api/health"
+fi
+
 # a) Preflight
 if [[ ! -f "${BACKEND_DIR}/package-lock.json" ]]; then
   echo "ERROR: Missing required file: ${BACKEND_DIR}/package-lock.json" >&2
@@ -75,6 +128,20 @@ fi
 if [[ ! -f "${BACKEND_DIR}/package.json" || ! -f "${BACKEND_DIR}/prisma/schema.prisma" ]]; then
   echo "ERROR: Missing backend/package.json or backend/prisma/schema.prisma" >&2
   exit 1
+fi
+
+if [[ "$DEPLOY_WEB" == "true" && ! -f "${WEB_DIR}/index.html" ]]; then
+  echo "ERROR: Missing web/index.html for --web deploy" >&2
+  exit 1
+fi
+
+if [[ -n "$APK_PATH" && ! -f "$APK_PATH" ]]; then
+  if [[ "$DRY_RUN" == "true" ]]; then
+    echo "WARNING: APK file not found at $APK_PATH (would fail on real deploy)." >&2
+  else
+    echo "ERROR: APK file not found: $APK_PATH" >&2
+    exit 1
+  fi
 fi
 
 if command -v git >/dev/null 2>&1 && [[ -d "${REPO_ROOT}/.git" ]]; then
@@ -97,16 +164,21 @@ if [[ "$DRY_RUN" == "true" ]]; then
 === HabitPaw Deploy Plan (DRY RUN) ===
 Repo root   : $REPO_ROOT
 Backend dir : $BACKEND_DIR
+Web dir     : $WEB_DIR (deploy: $DEPLOY_WEB -> $HABITPAW_WEB_DIR)
+APK path    : ${APK_PATH:-<none>}
 SSH target  : $SSH_TARGET
 SSH key     : $HABITPAW_SSH_KEY (IdentitiesOnly=yes)
 Remote dir  : $HABITPAW_REMOTE_DIR
+Domains     : ${HABITPAW_DOMAINS:-<not set; bootstrap defaults to 92-5-114-10.sslip.io>}
 Bootstrap   : $BOOTSTRAP
 Skip build  : $SKIP_BUILD
 
 Steps that would run:
 EOF
   if [[ "$BOOTSTRAP" == "true" ]]; then
-    echo "  1. Upload deploy/server-bootstrap.sh & deploy/caddy/habitpaw.caddy and run server-bootstrap.sh on $SSH_TARGET"
+    echo "  1. Upload deploy/server-bootstrap.sh & deploy/caddy/habitpaw.caddy and run server-bootstrap.sh on $SSH_TARGET with HABITPAW_DOMAINS='${HABITPAW_DOMAINS:-92-5-114-10.sslip.io}' (creates $HABITPAW_WEB_DIR + downloads/, configures Caddy + /etc/logrotate.d/habitpaw-pm2 + daily pg_dump cron)"
+  elif [[ -n "$HABITPAW_DOMAINS" ]]; then
+    echo "  1. Note: --domains '$HABITPAW_DOMAINS' provided without --bootstrap; Caddy config on $SSH_TARGET is updated only when --bootstrap is also specified"
   fi
   if [[ "$SKIP_BUILD" == "false" ]]; then
     echo "  2. In $BACKEND_DIR: npm ci && npx prisma generate && npm run build"
@@ -119,17 +191,26 @@ EOF
      - package.json, package-lock.json
      - prisma/schema.prisma, prisma/migrations/ (excluding migrations_supabase_archive)
      - deploy/ecosystem.config.cjs -> $HABITPAW_REMOTE_DIR/ecosystem.config.cjs
-  4. On $SSH_TARGET (single SSH session, nvm loaded; live npm/prisma/pm2 output on stderr):
+  4. On $SSH_TARGET (single SSH session, nvm default loaded; live npm/prisma/pm2 output on stderr):
      - npm ci --omit=dev --no-audit --no-fund
      - npx prisma generate
+     - Pre-migrate PostgreSQL backup: /home/ubuntu/HabitPaw/backups/pre-migrate-<UTC-ts>.sql.gz (retain latest 10)
      - npx prisma migrate deploy
      - Only after the above succeed: rm -rf dist.prev; if dist exists mv dist dist.prev; mv dist.next dist
      - pm2 startOrReload ecosystem.config.cjs --update-env
      - pm2 save
-  5. Health checks:
+EOF
+  if [[ "$DEPLOY_WEB" == "true" ]]; then
+    echo "  5a. Sync static site: $WEB_DIR/ -> ${SSH_TARGET}:${HABITPAW_WEB_DIR}/ (rsync --delete --exclude='downloads/' --exclude='downloads', preserving downloads/)"
+  fi
+  if [[ -n "$APK_PATH" ]]; then
+    echo "  5b. Upload Android APK: $APK_PATH -> ${SSH_TARGET}:${HABITPAW_WEB_DIR}/downloads/habitpaw-latest.apk"
+  fi
+  cat <<EOF
+  6. Health checks (expects JSON status=='ok' and db=='up' if present):
      - Remote: curl -fsS http://127.0.0.1:3002/api/health (up to 10 retries, 2 s apart; on failure print last 50 lines of pm2 logs habitpaw-backend, automatically roll back dist -> dist.failed-<timestamp> and dist.prev -> dist + pm2 reload habitpaw-backend --update-env if dist.prev exists, and exit 1)
-     - Local:  curl -fsS http://${HABITPAW_SSH_HOST}/api/health
-  6. Summary: print status, memory, and restarts for habitpaw-backend.
+     - Public: curl -fsS $PUBLIC_HEALTH_URL
+  7. Summary: print status, memory, and restarts for habitpaw-backend.
 EOF
   exit 0
 fi
@@ -138,9 +219,13 @@ fi
 if [[ "$BOOTSTRAP" == "true" ]]; then
   echo "==> Running server bootstrap on $SSH_TARGET"
   printf -v remote_dir_q '%q' "$HABITPAW_REMOTE_DIR"
+  printf -v web_dir_q '%q' "$HABITPAW_WEB_DIR"
+  printf -v domains_q '%q' "${HABITPAW_DOMAINS:-92-5-114-10.sslip.io}"
   tar -C "$SCRIPT_DIR" -cf - server-bootstrap.sh caddy/habitpaw.caddy \
     | ssh "${SSH_OPTS[@]}" "$SSH_TARGET" \
-      "set -euo pipefail; tmp_dir=\$(mktemp -d /tmp/habitpaw-bootstrap.XXXXXX); trap 'rm -rf \"\$tmp_dir\"' EXIT; tar -C \"\$tmp_dir\" -xf -; HABITPAW_REMOTE_DIR=${remote_dir_q} bash \"\$tmp_dir/server-bootstrap.sh\" \"\$tmp_dir/caddy/habitpaw.caddy\""
+      "set -euo pipefail; tmp_dir=\$(mktemp -d /tmp/habitpaw-bootstrap.XXXXXX); trap 'rm -rf \"\$tmp_dir\"' EXIT; tar -C \"\$tmp_dir\" -xf -; HABITPAW_REMOTE_DIR=${remote_dir_q} HABITPAW_WEB_DIR=${web_dir_q} HABITPAW_DOMAINS=${domains_q} bash \"\$tmp_dir/server-bootstrap.sh\" \"\$tmp_dir/caddy/habitpaw.caddy\""
+elif [[ -n "$HABITPAW_DOMAINS" ]]; then
+  echo "WARNING: --domains was provided without --bootstrap; Caddy site domains on $SSH_TARGET will not be updated unless --bootstrap is passed." >&2
 fi
 
 # b) Local build
@@ -181,7 +266,7 @@ if command -v rsync >/dev/null 2>&1 \
 fi
 
 if [[ "$use_rsync" == "true" ]]; then
-  echo "==> Uploading artifacts via rsync"
+  echo "==> Uploading backend artifacts via rsync"
   printf -v rsh_cmd 'ssh -i %q -o IdentitiesOnly=yes -o BatchMode=yes' "$HABITPAW_SSH_KEY"
   rsync -az --delete -e "$rsh_cmd" \
     "${BACKEND_DIR}/dist/" "${SSH_TARGET}:${HABITPAW_REMOTE_DIR}/dist.next/"
@@ -196,7 +281,7 @@ if [[ "$use_rsync" == "true" ]]; then
     "${BACKEND_DIR}/prisma/schema.prisma" \
     "${SSH_TARGET}:${HABITPAW_REMOTE_DIR}/prisma/schema.prisma"
 else
-  echo "==> Uploading artifacts via tar over ssh (rsync unavailable)"
+  echo "==> Uploading backend artifacts via tar over ssh (rsync unavailable)"
   printf -v remote_dir_q '%q' "$HABITPAW_REMOTE_DIR"
   tar -C "$BACKEND_DIR" -cf - dist \
     | ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "set -euo pipefail; tmp_dir=\$(mktemp -d ${remote_dir_q}/.dist.tmp.XXXXXX); trap 'rm -rf \"\$tmp_dir\"' EXIT; tar -C \"\$tmp_dir\" -xf -; rm -rf -- ${remote_dir_q}/dist.next; mv \"\$tmp_dir/dist\" ${remote_dir_q}/dist.next"
@@ -206,25 +291,36 @@ else
     | ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "tar -C ${remote_dir_q} -xf -"
 fi
 
-# d) Install production dependencies, run migrations, swap dist, reload PM2, and verify local health
-echo "==> Installing dependencies, running migrations, and reloading habitpaw-backend"
+# d) Install production dependencies, back up DB, run migrations, swap dist, reload PM2, and verify local health
+echo "==> Installing dependencies, backing up database, running migrations, and reloading habitpaw-backend"
 summary="$(ssh "${SSH_OPTS[@]}" "$SSH_TARGET" bash -s -- "$HABITPAW_REMOTE_DIR" <<'REMOTE'
 set -euo pipefail
 remote_dir="$1"
 
-if [[ -d "/home/ubuntu/.nvm/versions/node/v22.22.3/bin" ]]; then
-  export PATH="/home/ubuntu/.nvm/versions/node/v22.22.3/bin:$PATH"
-fi
-if ! command -v node >/dev/null 2>&1 && [[ -s "${HOME}/.nvm/nvm.sh" ]]; then
+if [[ -s "${HOME}/.nvm/nvm.sh" ]]; then
   set +u
   # shellcheck source=/dev/null
   source "${HOME}/.nvm/nvm.sh" 1>&2
+  nvm use default 1>&2 || true
   set -u
 fi
 
 cd "$remote_dir"
 npm ci --omit=dev --no-audit --no-fund 1>&2
 npx prisma generate 1>&2
+
+echo "==> Creating pre-migrate PostgreSQL backup" >&2
+backup_dir="/home/ubuntu/HabitPaw/backups"
+mkdir -p "$backup_dir"
+chmod 700 "$backup_dir"
+backup_ts="$(date -u +%Y%m%dT%H%M%SZ)"
+backup_tmp="${backup_dir}/pre-migrate-${backup_ts}.sql.gz.tmp.$$"
+backup_out="${backup_dir}/pre-migrate-${backup_ts}.sql.gz"
+sudo -n -u postgres pg_dump habitpaw | gzip -c > "$backup_tmp"
+chmod 600 "$backup_tmp"
+mv -f "$backup_tmp" "$backup_out"
+ls -1t "${backup_dir}"/pre-migrate-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
+
 npx prisma migrate deploy 1>&2
 
 echo "==> Rotating dist.next -> dist" >&2
@@ -240,7 +336,12 @@ pm2 save 1>&2
 echo "==> Checking remote health (http://127.0.0.1:3002/api/health)" >&2
 healthy=false
 for attempt in $(seq 1 10); do
-  if curl -fsS http://127.0.0.1:3002/api/health >/dev/null; then
+  if body="$(curl -fsS http://127.0.0.1:3002/api/health 2>/dev/null)" && printf '%s' "$body" | node -e '
+    const fs = require("fs");
+    const data = JSON.parse(fs.readFileSync(0, "utf8"));
+    if (data.status !== "ok") process.exit(1);
+    if (data.db !== undefined && data.db !== "up") process.exit(1);
+  '; then
     healthy=true
     break
   fi
@@ -290,11 +391,55 @@ pm2 jlist | node -e '
 REMOTE
 )"
 
-# e) Public health check through Caddy
-echo "==> Checking public health (http://${HABITPAW_SSH_HOST}/api/health)"
-curl -fsS "http://${HABITPAW_SSH_HOST}/api/health"
-echo
+# e) Sync static website (--web) preserving downloads/
+if [[ "$DEPLOY_WEB" == "true" ]]; then
+  echo "==> Syncing static website ($WEB_DIR -> ${SSH_TARGET}:${HABITPAW_WEB_DIR}/)"
+  ssh "${SSH_OPTS[@]}" "$SSH_TARGET" bash -s -- "$HABITPAW_WEB_DIR" <<'REMOTE'
+set -euo pipefail
+web_dir="$1"
+mkdir -p "$web_dir" "${web_dir}/downloads"
+REMOTE
+  if [[ "$use_rsync" == "true" ]]; then
+    printf -v rsh_cmd 'ssh -i %q -o IdentitiesOnly=yes -o BatchMode=yes' "$HABITPAW_SSH_KEY"
+    rsync -az --delete --exclude='downloads/' --exclude='downloads' -e "$rsh_cmd" \
+      "${WEB_DIR}/" "${SSH_TARGET}:${HABITPAW_WEB_DIR}/"
+  else
+    printf -v web_dir_q '%q' "$HABITPAW_WEB_DIR"
+    tar -C "$WEB_DIR" -cf - . \
+      | ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "set -euo pipefail; tar -C ${web_dir_q} -xf -"
+  fi
+fi
 
-# f) Summary
+# f) Upload Android APK (--apk)
+if [[ -n "$APK_PATH" ]]; then
+  echo "==> Uploading Android APK ($APK_PATH -> ${SSH_TARGET}:${HABITPAW_WEB_DIR}/downloads/habitpaw-latest.apk)"
+  ssh "${SSH_OPTS[@]}" "$SSH_TARGET" bash -s -- "$HABITPAW_WEB_DIR" <<'REMOTE'
+set -euo pipefail
+web_dir="$1"
+mkdir -p "${web_dir}/downloads"
+REMOTE
+  if [[ "$use_rsync" == "true" ]]; then
+    printf -v rsh_cmd 'ssh -i %q -o IdentitiesOnly=yes -o BatchMode=yes' "$HABITPAW_SSH_KEY"
+    rsync -az --chmod=F644 -e "$rsh_cmd" \
+      "$APK_PATH" "${SSH_TARGET}:${HABITPAW_WEB_DIR}/downloads/habitpaw-latest.apk"
+  else
+    printf -v web_dir_q '%q' "$HABITPAW_WEB_DIR"
+    cat "$APK_PATH" \
+      | ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "set -euo pipefail; tmp_apk=\$(mktemp ${web_dir_q}/downloads/.habitpaw-latest.apk.XXXXXX); cat > \"\$tmp_apk\"; chmod 644 \"\$tmp_apk\"; mv -f \"\$tmp_apk\" ${web_dir_q}/downloads/habitpaw-latest.apk"
+  fi
+fi
+
+# g) Public health check through Caddy
+echo "==> Checking public health ($PUBLIC_HEALTH_URL)"
+public_health="$(curl -fsS "$PUBLIC_HEALTH_URL")"
+printf '%s' "$public_health" | node -e '
+  const fs = require("fs");
+  const data = JSON.parse(fs.readFileSync(0, "utf8"));
+  if (data.status !== "ok") process.exit(1);
+  if (data.db !== undefined && data.db !== "up") process.exit(1);
+'
+echo "$public_health"
+
+# h) Summary
 echo "==> Summary"
 echo "$summary"
