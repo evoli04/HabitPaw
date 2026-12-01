@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from './ai/ai.module';
+import { AppConfigModule } from './app-config/app-config.module';
 import { AuthModule } from './auth/auth.module';
 import { CoinsModule } from './coins/coins.module';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter';
@@ -27,6 +28,7 @@ import { ShopModule } from './shop/shop.module';
       },
     ]),
     PrismaModule,
+    AppConfigModule,
     AuthModule,
     HabitsModule,
     AiModule,

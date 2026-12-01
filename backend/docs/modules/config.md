@@ -30,7 +30,14 @@
 | `MAIL_FROM` | `string().min(1).required()` when `SMTP_HOST` is non-empty, else optional |
 | `SWAGGER_ENABLED` | `bool().default(false)` |
 | `PERF_LOG` | `bool().default(false)` |
+| `ACCESS_LOG` | `bool().default(true)` in `production`, `false` otherwise |
+| `LOG_FORMAT` | `string().valid('text','json').default('text')` |
+| `MIN_APP_VERSION` | `string().pattern(/^\d+\.\d+\.\d+$/).default('1.0.0')` |
+| `LATEST_APP_VERSION` | `string().pattern(/^\d+\.\d+\.\d+$/).default('1.0.0')` |
+| `APP_UPDATE_URL` | `string().uri({ scheme: ['http', 'https'] }).default('https://habitpaw.app/#indir')` |
+| `MAINTENANCE_MODE` | `bool().default(false)` |
+| `MAINTENANCE_MESSAGE` | `string().allow('').optional()` |
 
 ## Access pattern
 
-All modules (`main.ts`, `AuthModule`, `JwtStrategy`, `AuthService`, `AuthThrottlerGuard`, `PrismaService`, `AiModule`) read configuration via Nest's injected `ConfigService`.
+All modules (`main.ts`, `AppConfigService`, `AuthModule`, `JwtStrategy`, `AuthService`, `AuthThrottlerGuard`, `PrismaService`, `AiModule`, `MailService`) read configuration via Nest's injected `ConfigService`.

@@ -121,4 +121,43 @@ describe('envValidationSchema', () => {
     });
     expect(badFormat.error).toBeDefined();
   });
+
+  it('applies app-config defaults and rejects invalid semver versions', () => {
+    const defaults = envValidationSchema.validate(BASE_ENV) as {
+      error?: Error;
+      value: Record<string, unknown>;
+    };
+    expect(defaults.error).toBeUndefined();
+    expect(defaults.value).toMatchObject({
+      MIN_APP_VERSION: '1.0.0',
+      LATEST_APP_VERSION: '1.0.0',
+      APP_UPDATE_URL: 'https://habitpaw.app/#indir',
+      MAINTENANCE_MODE: false,
+    });
+
+    const validCustom = envValidationSchema.validate({
+      ...BASE_ENV,
+      MIN_APP_VERSION: '1.2.3',
+      LATEST_APP_VERSION: '2.0.0',
+      APP_UPDATE_URL: 'https://habitpaw.app/indir',
+      MAINTENANCE_MODE: true,
+      MAINTENANCE_MESSAGE: 'Bakım',
+    }) as { error?: Error; value: Record<string, unknown> };
+    expect(validCustom.error).toBeUndefined();
+
+    for (const badVersion of ['1.0', 'v1.0.0', '1.0.0-beta', 'abc']) {
+      expect(
+        envValidationSchema.validate({
+          ...BASE_ENV,
+          MIN_APP_VERSION: badVersion,
+        }).error,
+      ).toBeDefined();
+      expect(
+        envValidationSchema.validate({
+          ...BASE_ENV,
+          LATEST_APP_VERSION: badVersion,
+        }).error,
+      ).toBeDefined();
+    }
+  });
 });

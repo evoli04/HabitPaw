@@ -40,4 +40,15 @@ export const envValidationSchema = Joi.object({
     otherwise: Joi.bool().default(false),
   }),
   LOG_FORMAT: Joi.string().valid('text', 'json').default('text'),
+  MIN_APP_VERSION: Joi.string()
+    .pattern(/^\d+\.\d+\.\d+$/)
+    .default('1.0.0'),
+  LATEST_APP_VERSION: Joi.string()
+    .pattern(/^\d+\.\d+\.\d+$/)
+    .default('1.0.0'),
+  APP_UPDATE_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .default('https://habitpaw.app/#indir'),
+  MAINTENANCE_MODE: Joi.bool().default(false),
+  MAINTENANCE_MESSAGE: Joi.string().allow('').optional(),
 });
