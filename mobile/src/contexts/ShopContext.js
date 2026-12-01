@@ -1,57 +1,134 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
+import { mergeShopItemWithAssets } from '../constants/shopItems';
+import { getShopItems, purchaseShopItem, setEquippedShopItem } from '../services/shopService';
 
-const OWNED_ITEMS_KEY = 'habitpaw_shop_owned_items';
-const EQUIPPED_ITEM_KEY = 'habitpaw_shop_equipped_item';
+const LEGACY_SHOP_PREFIXES = ['habitpaw_shop_owned_items', 'habitpaw_shop_equipped_item'];
+let legacyShopCleaned = false;
+
 const ShopContext = createContext(null);
 
 export function ShopProvider({ children, userId }) {
-  const [ownedItemIds, setOwnedItemIds] = useState([]);
-  const [equippedItemId, setEquippedItemId] = useState(null);
-  const [ready, setReady] = useState(false);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
-    let mounted = true;
-    setReady(false);
-    Promise.all([
-      AsyncStorage.getItem(`${OWNED_ITEMS_KEY}:${userId}`),
-      AsyncStorage.getItem(`${EQUIPPED_ITEM_KEY}:${userId}`),
-    ])
-      .then(([storedOwnedItems, storedEquippedItem]) => {
-        if (!mounted) return;
-        try {
-          const parsedItems = JSON.parse(storedOwnedItems ?? '[]');
-          setOwnedItemIds(Array.isArray(parsedItems) ? parsedItems : []);
-        } catch {
-          setOwnedItemIds([]);
+    if (legacyShopCleaned) return;
+    legacyShopCleaned = true;
+    AsyncStorage.getAllKeys()
+      .then((keys) => {
+        const legacyKeys = keys.filter((key) =>
+          LEGACY_SHOP_PREFIXES.some((prefix) => key.startsWith(prefix)),
+        );
+        if (legacyKeys.length > 0) {
+          return AsyncStorage.multiRemove(legacyKeys);
         }
-        setEquippedItemId(storedEquippedItem || null);
+        return undefined;
       })
-      .finally(() => mounted && setReady(true));
-    return () => { mounted = false; };
-  }, [userId]);
+      .catch(() => undefined);
+  }, []);
 
-  const unlockItem = useCallback(async (itemId) => {
-    if (!ready || ownedItemIds.includes(itemId)) return false;
-    const nextItems = [...ownedItemIds, itemId];
-    setOwnedItemIds(nextItems);
-    await AsyncStorage.setItem(`${OWNED_ITEMS_KEY}:${userId}`, JSON.stringify(nextItems));
-    return true;
-  }, [ownedItemIds, ready, userId]);
+  const shopQuery = useQuery({
+    queryKey: ['shop', userId],
+    queryFn: getShopItems,
+    enabled: Boolean(userId),
+  });
 
-  const equipItem = useCallback(async (itemId) => {
-    setEquippedItemId(itemId);
-    await AsyncStorage.setItem(`${EQUIPPED_ITEM_KEY}:${userId}`, itemId);
-    return true;
-  }, [userId]);
+  const syncShopPayload = useCallback(
+    (data) => {
+      queryClient.setQueryData(['shop', userId], data);
+      if (typeof data?.balance === 'number') {
+        queryClient.setQueryData(['coins', userId], (prev) =>
+          prev ? { ...prev, balance: data.balance } : prev,
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: ['coins'] });
+    },
+    [queryClient, userId],
+  );
 
-  const unequipItem = useCallback(async () => {
-    setEquippedItemId(null);
-    await AsyncStorage.removeItem(`${EQUIPPED_ITEM_KEY}:${userId}`);
-  }, [userId]);
+  const purchaseMutation = useMutation({
+    mutationFn: (itemId) => purchaseShopItem(itemId),
+    onSuccess: syncShopPayload,
+  });
 
-  const value = useMemo(() => ({ ready, ownedItemIds, equippedItemId, unlockItem, equipItem, unequipItem }),
-    [equippedItemId, equipItem, ownedItemIds, ready, unequipItem, unlockItem]);
+  const equipMutation = useMutation({
+    mutationFn: (itemId) => setEquippedShopItem(itemId),
+    onSuccess: syncShopPayload,
+  });
+
+  const items = useMemo(
+    () => (Array.isArray(shopQuery.data?.items) ? shopQuery.data.items.map(mergeShopItemWithAssets) : []),
+    [shopQuery.data?.items],
+  );
+
+  const ownedItemIds = useMemo(
+    () => items.filter((item) => item.owned).map((item) => item.id),
+    [items],
+  );
+
+  const equippedItem = useMemo(
+    () => items.find((item) => item.equipped) ?? null,
+    [items],
+  );
+
+  const equippedItemId = equippedItem?.id ?? null;
+  const balance = shopQuery.data?.balance ?? 0;
+  const ready = !shopQuery.isLoading && !shopQuery.isError && Boolean(shopQuery.data);
+
+  const purchaseItem = useCallback(
+    (itemId) => purchaseMutation.mutateAsync(itemId),
+    [purchaseMutation],
+  );
+
+  const equipItem = useCallback(
+    (itemId) => equipMutation.mutateAsync(itemId),
+    [equipMutation],
+  );
+
+  const unequipItem = useCallback(
+    () => equipMutation.mutateAsync(null),
+    [equipMutation],
+  );
+
+  const value = useMemo(
+    () => ({
+      ready,
+      items,
+      balance,
+      ownedItemIds,
+      equippedItem,
+      equippedItemId,
+      isLoading: shopQuery.isLoading,
+      isRefetching: shopQuery.isRefetching,
+      isError: shopQuery.isError,
+      error: shopQuery.error,
+      refetch: shopQuery.refetch,
+      purchaseItem,
+      equipItem,
+      unequipItem,
+      isMutating: purchaseMutation.isPending || equipMutation.isPending,
+    }),
+    [
+      balance,
+      equipItem,
+      equipMutation.isPending,
+      equippedItem,
+      equippedItemId,
+      items,
+      ownedItemIds,
+      purchaseItem,
+      purchaseMutation.isPending,
+      ready,
+      shopQuery.error,
+      shopQuery.isError,
+      shopQuery.isLoading,
+      shopQuery.isRefetching,
+      shopQuery.refetch,
+      unequipItem,
+    ],
+  );
+
   return <ShopContext.Provider value={value}>{children}</ShopContext.Provider>;
 }
 

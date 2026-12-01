@@ -1,10 +1,9 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../theme/colors';
 import { radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 import { shadows } from '../../theme/shadows';
 
-export const styles = StyleSheet.create({
+export const createStyles = (colors, isDark = false) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
   hero: { alignItems: 'center', gap: spacing.sm },
@@ -12,16 +11,57 @@ export const styles = StyleSheet.create({
   title: { ...typography.title, color: colors.textPrimary, textAlign: 'center' },
   status: {
     ...typography.caption,
-    color: colors.success,
-    backgroundColor: '#E8F8EF',
+    fontWeight: '700',
     borderRadius: radii.round,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
+    overflow: 'hidden',
   },
-  card: {
+  statusActive: {
+    color: colors.success,
+    backgroundColor: isDark ? 'rgba(74, 222, 128, 0.16)' : '#E8F8EF',
+  },
+  statusInactive: {
+    color: colors.textSecondary,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  streakCard: {
     ...shadows.card,
+    shadowColor: colors.shadow,
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    gap: spacing.md,
+  },
+  sectionHeading: { ...typography.subtitle, color: colors.textPrimary },
+  streakState: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  streakHint: { ...typography.caption, color: colors.textSecondary },
+  streakError: { ...typography.caption, color: colors.textSecondary },
+  streakRow: { flexDirection: 'row', gap: spacing.md },
+  streakBox: {
+    flex: 1,
+    alignItems: 'center',
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  streakValue: { ...typography.heading, color: colors.textPrimary },
+  streakLabel: { ...typography.caption, color: colors.textSecondary },
+  lastCompleted: { ...typography.caption, color: colors.textSecondary, textAlign: 'center' },
+  card: {
+    ...shadows.card,
+    shadowColor: colors.shadow,
+    backgroundColor: colors.surface,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.md,
   },

@@ -69,29 +69,34 @@ export default function AiHabitAssistant() {
     }
   };
 
-  const dragResponder = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onStartShouldSetPanResponderCapture: () => true,
-    onMoveShouldSetPanResponder: (_event, gesture) =>
-      gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-    onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-      gesture.dy > 4 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderMove: (_event, gesture) => dragY.setValue(Math.max(0, gesture.dy)),
-    onPanResponderRelease: (_event, gesture) => {
-      if (gesture.dy > 45 || gesture.vy > 0.55) {
-        close();
-        return;
-      }
-      Animated.spring(dragY, {
-        toValue: 0,
-        useNativeDriver: false,
-        tension: 70,
-        friction: 10,
-      }).start();
-    },
-    onPanResponderTerminate: () => dragY.setValue(0),
-  });
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  const dragResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+        gesture.dy > 4 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_event, gesture) => dragY.setValue(Math.max(0, gesture.dy)),
+      onPanResponderRelease: (_event, gesture) => {
+        if (gesture.dy > 45 || gesture.vy > 0.55) {
+          closeRef.current();
+          return;
+        }
+        Animated.spring(dragY, {
+          toValue: 0,
+          useNativeDriver: false,
+          tension: 70,
+          friction: 10,
+        }).start();
+      },
+      onPanResponderTerminate: () => dragY.setValue(0),
+    }),
+  ).current;
 
   const generate = async () => {
     const trimmedGoal = goal.trim();
@@ -111,7 +116,7 @@ export default function AiHabitAssistant() {
         level: 'beginner',
       });
       setResult(response);
-      setSelected(response.suggestions?.map((_, index) => index) ?? []);
+      setSelected(Array.isArray(response?.suggestions) ? response.suggestions.map((_, index) => index) : []);
     } catch (requestError) {
       setError(requestError.message);
       setNeedsConfig(
@@ -136,13 +141,28 @@ export default function AiHabitAssistant() {
     setAccepting(true);
     setError('');
     try {
-      const created = await acceptHabitSuggestions(result.recommendationId, selected);
-      await Promise.all(created.map((habit) => syncHabitReminder(habit).catch(() => false)));
+      const createdRaw = await acceptHabitSuggestions(result.recommendationId, selected);
+      const created = Array.isArray(createdRaw) ? createdRaw : [];
+      let reminderDenied = false;
+      await Promise.all(
+        created.map((habit) =>
+          syncHabitReminder(habit).catch(() => {
+            reminderDenied = true;
+            return false;
+          }),
+        ),
+      );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['habits'] }),
         queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
+        queryClient.invalidateQueries({ queryKey: ['progress'] }),
       ]);
-      setSuccess(`${created.length} alışkanlık listene eklendi.`);
+      const baseMessage = `${created.length} alışkanlık listene eklendi.`;
+      setSuccess(
+        reminderDenied
+          ? `${baseMessage} (Bildirim izni verilmediği için hatırlatma ayarlanamadı.)`
+          : baseMessage,
+      );
       setResult(null);
       setSelected([]);
       setGoal('');
@@ -152,6 +172,8 @@ export default function AiHabitAssistant() {
       setAccepting(false);
     }
   };
+
+  const suggestions = Array.isArray(result?.suggestions) ? result.suggestions : [];
 
   return (
     <>
@@ -240,8 +262,16 @@ export default function AiHabitAssistant() {
                       </Pressable>
                     ))}
                   </View>
-                  {success ? <Text style={styles.success}>{success}</Text> : null}
-                  {error ? <Text style={styles.error}>{error}</Text> : null}
+                  {success ? (
+                    <Text accessibilityRole="alert" style={styles.success}>
+                      {success}
+                    </Text>
+                  ) : null}
+                  {error ? (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {error}
+                    </Text>
+                  ) : null}
                   {needsConfig ? (
                     <Pressable
                       accessibilityRole="button"
@@ -282,7 +312,7 @@ export default function AiHabitAssistant() {
                       <Text style={styles.newSearch}>Yeniden sor</Text>
                     </Pressable>
                   </View>
-                  {result.suggestions.map((suggestion, index) => {
+                  {suggestions.map((suggestion, index) => {
                     const isSelected = selected.includes(index);
                     return (
                       <Pressable
@@ -301,7 +331,11 @@ export default function AiHabitAssistant() {
                       </Pressable>
                     );
                   })}
-                  {error ? <Text style={styles.error}>{error}</Text> : null}
+                  {error ? (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {error}
+                    </Text>
+                  ) : null}
                   <Pressable
                     disabled={accepting || selected.length === 0}
                     onPress={accept}

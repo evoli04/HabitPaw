@@ -6,15 +6,19 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import CoinIcon from './CoinIcon';
 
 export default function CoinBadge() {
-  const { balance } = useCoins();
+  const { balance, isLoading } = useCoins();
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
-    <View style={[styles.badge, { top: insets.top + 12 }]}>
+    <View
+      accessible
+      accessibilityLabel={isLoading ? 'Coin bakiyesi yükleniyor' : `Coin bakiyesi: ${balance}`}
+      style={[styles.badge, { top: insets.top + 12 }]}
+    >
       <CoinIcon size={25} />
-      <Text style={styles.value}>{balance}</Text>
+      <Text style={styles.value}>{isLoading ? '…' : balance}</Text>
     </View>
   );
 }

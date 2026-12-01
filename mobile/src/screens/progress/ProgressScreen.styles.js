@@ -1,19 +1,190 @@
 import { StyleSheet } from 'react-native';
-import { colors } from '../../theme/colors';
+import { shadows } from '../../theme/shadows';
 import { radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
-export const styles = StyleSheet.create({
+export const createStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.lg, paddingBottom: 120, gap: spacing.xl },
+  content: {
+    width: '100%',
+    maxWidth: 680,
+    alignSelf: 'center',
+    padding: spacing.lg,
+    gap: spacing.lg,
+  },
+  header: {
+    paddingRight: 96,
+  },
   title: { ...typography.title, color: colors.textPrimary },
   subtitle: { ...typography.body, color: colors.textSecondary },
-  info: {
+  rangeSwitch: {
+    flexDirection: 'row',
+    padding: 4,
+    borderRadius: radii.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 4,
+  },
+  rangeTab: {
+    flex: 1,
+    minHeight: 42,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rangeTabSelected: {
+    backgroundColor: colors.primary,
+  },
+  rangeTabText: {
+    ...typography.label,
+    color: colors.textSecondary,
+  },
+  rangeTabTextSelected: {
+    color: colors.white,
+  },
+  inlineLoading: {
+    padding: spacing.xl,
+    borderRadius: radii.lg,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  inlineLoadingText: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  summaryCard: {
+    ...shadows.card,
+    shadowColor: colors.shadow,
     gap: spacing.sm,
     padding: spacing.lg,
     borderRadius: radii.lg,
-    backgroundColor: 'rgba(255,255,255,0.78)',
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
-  infoTitle: { ...typography.heading, color: colors.primary },
-  infoText: { ...typography.body, color: colors.textSecondary },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  summaryCopy: { flex: 1 },
+  summaryLabel: { ...typography.subtitle, color: colors.textPrimary },
+  summaryCount: { ...typography.caption, color: colors.textSecondary },
+  summaryPercent: { ...typography.title, fontSize: 28, color: colors.primary },
+  track: {
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: colors.progressTrack,
+    overflow: 'hidden',
+  },
+  fill: {
+    height: '100%',
+    borderRadius: 5,
+    backgroundColor: colors.primary,
+  },
+  summaryMetaRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+  },
+  summaryMeta: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  bestDay: {
+    ...typography.caption,
+    color: colors.primary,
+    fontWeight: '700',
+  },
+  streakRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  streakCard: {
+    ...shadows.card,
+    shadowColor: colors.shadow,
+    flex: 1,
+    padding: spacing.md,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  streakIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  streakValue: {
+    ...typography.heading,
+    color: colors.textPrimary,
+  },
+  streakLabel: {
+    ...typography.caption,
+    color: colors.textSecondary,
+  },
+  section: {
+    gap: spacing.sm,
+  },
+  sectionTitle: {
+    ...typography.heading,
+    color: colors.textPrimary,
+  },
+  emptySectionCard: {
+    padding: spacing.lg,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+  },
+  emptySectionText: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  habitList: {
+    gap: spacing.sm,
+  },
+  habitRowCard: {
+    ...shadows.card,
+    shadowColor: colors.shadow,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: spacing.sm,
+  },
+  habitRowTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  habitCopy: { flex: 1, gap: 2 },
+  habitTitle: { ...typography.body, fontWeight: '700', color: colors.textPrimary },
+  habitMeta: { ...typography.caption, color: colors.textSecondary },
+  habitPercent: { ...typography.subtitle, color: colors.primary },
+  habitTrack: {
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: colors.progressTrack,
+    overflow: 'hidden',
+  },
+  habitFill: {
+    height: '100%',
+    borderRadius: 4,
+  },
 });

@@ -25,6 +25,7 @@ export default function HabitForm({
   serverError,
   onSubmit,
   existingReminder = '',
+  isEditing = false,
   onReminderFocus,
   onReminderBlur,
 }) {
@@ -45,19 +46,24 @@ export default function HabitForm({
   });
 
   const submit = (values) => {
-    if (existingReminder && !values.reminderTime) {
-      onSubmit({ ...values, reminderTime: existingReminder }, true);
-      return;
-    }
-
     const payload = {
       title: values.title.trim(),
       frequency: values.frequency,
     };
     const description = values.description.trim();
-    if (description) payload.description = description;
-    if (values.reminderTime) payload.reminderTime = values.reminderTime;
-    onSubmit(payload, false);
+    if (description) {
+      payload.description = description;
+    } else if (isEditing && defaultValues?.description) {
+      payload.description = null;
+    }
+
+    if (values.reminderTime) {
+      payload.reminderTime = values.reminderTime;
+    } else if (isEditing && existingReminder) {
+      payload.reminderTime = null;
+    }
+
+    onSubmit(payload);
   };
 
   return (
@@ -121,20 +127,32 @@ export default function HabitForm({
         control={control}
         name="reminderTime"
         render={({ field: { onChange, onBlur, value } }) => (
-          <AppInput
-            label="Hatırlatma saati"
-            placeholder="08:00"
-            keyboardType="numbers-and-punctuation"
-            maxLength={5}
-            onBlur={() => {
-              onBlur();
-              onReminderBlur?.();
-            }}
-            onFocus={onReminderFocus}
-            onChangeText={onChange}
-            value={value}
-            error={errors.reminderTime?.message}
-          />
+          <View style={styles.reminderGroup}>
+            <AppInput
+              label="Hatırlatma saati"
+              placeholder="08:00"
+              keyboardType="numbers-and-punctuation"
+              maxLength={5}
+              onBlur={() => {
+                onBlur();
+                onReminderBlur?.();
+              }}
+              onFocus={onReminderFocus}
+              onChangeText={onChange}
+              value={value}
+              error={errors.reminderTime?.message}
+            />
+            {value ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Hatırlatmayı kaldır"
+                onPress={() => onChange('')}
+                style={({ pressed }) => [styles.clearReminder, pressed && styles.clearReminderPressed]}
+              >
+                <Text style={styles.clearReminderText}>Hatırlatmayı kaldır</Text>
+              </Pressable>
+            ) : null}
+          </View>
         )}
       />
       {serverError ? <Text accessibilityRole="alert" style={styles.error}>{serverError}</Text> : null}

@@ -1,77 +1,119 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { claimHabitReward, getWallet } from '../services/coinService';
 
-const BALANCE_KEY = 'habitpaw_coin_balance';
-const CLAIMS_KEY = 'habitpaw_coin_claims';
+const LEGACY_COIN_PREFIXES = ['habitpaw_coin_balance', 'habitpaw_coin_claims'];
+let legacyCoinsCleaned = false;
+
+// Kept solely for backwards compatibility with legacy callers; UI reads server habitReward.
 export const HABIT_REWARD = 30;
 
 const CoinContext = createContext(null);
 
-const todayKey = () => {
+const localTodayKey = () => {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
 
 export function CoinProvider({ children, userId }) {
-  const [balance, setBalance] = useState(0);
-  const [claims, setClaims] = useState([]);
-  const [ready, setReady] = useState(false);
+  const queryClient = useQueryClient();
+  const [sessionClaimKeys, setSessionClaimKeys] = useState([]);
 
   useEffect(() => {
-    let mounted = true;
-    setReady(false);
-    Promise.all([AsyncStorage.getItem(`${BALANCE_KEY}:${userId}`), AsyncStorage.getItem(`${CLAIMS_KEY}:${userId}`)])
-      .then(([storedBalance, storedClaims]) => {
-        if (!mounted) return;
-        const parsedBalance = Number(storedBalance);
-        setBalance(Number.isFinite(parsedBalance) && parsedBalance >= 0 ? parsedBalance : 0);
-        try {
-          const parsedClaims = JSON.parse(storedClaims ?? '[]');
-          setClaims(Array.isArray(parsedClaims) ? parsedClaims : []);
-        } catch {
-          setClaims([]);
+    if (legacyCoinsCleaned) return;
+    legacyCoinsCleaned = true;
+    AsyncStorage.getAllKeys()
+      .then((keys) => {
+        const legacyKeys = keys.filter((key) =>
+          LEGACY_COIN_PREFIXES.some((prefix) => key.startsWith(prefix)),
+        );
+        if (legacyKeys.length > 0) {
+          return AsyncStorage.multiRemove(legacyKeys);
         }
+        return undefined;
       })
-      .finally(() => mounted && setReady(true));
-    return () => { mounted = false; };
-  }, [userId]);
+      .catch(() => undefined);
+  }, []);
 
-  const claimKey = useCallback((habitId) => `${todayKey()}:${habitId}`, []);
+  const walletQuery = useQuery({
+    queryKey: ['coins', userId],
+    queryFn: getWallet,
+    enabled: Boolean(userId),
+  });
+
+  const claimMutation = useMutation({
+    mutationFn: (habitId) => claimHabitReward(habitId),
+    onSuccess: (data, habitId) => {
+      const today = localTodayKey();
+      const claimKey = `${today}:${habitId}`;
+      setSessionClaimKeys((prev) =>
+        prev.includes(claimKey)
+          ? prev
+          : [...prev.filter((item) => item.startsWith(`${today}:`)), claimKey],
+      );
+      queryClient.setQueryData(['coins', userId], (prev) =>
+        prev ? { ...prev, balance: data.balance } : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: ['coins'] });
+      queryClient.invalidateQueries({ queryKey: ['shop'] });
+    },
+  });
+
+  const balance = walletQuery.data?.balance ?? 0;
+  const habitReward =
+    typeof walletQuery.data?.habitReward === 'number' ? walletQuery.data.habitReward : null;
+  const recentTransactions = useMemo(
+    () => (Array.isArray(walletQuery.data?.recentTransactions) ? walletQuery.data.recentTransactions : []),
+    [walletQuery.data?.recentTransactions],
+  );
+  const ready = !walletQuery.isLoading && !walletQuery.isError && Boolean(walletQuery.data);
+
   const canClaim = useCallback(
-    (habitId) => ready && !claims.includes(claimKey(habitId)),
-    [claimKey, claims, ready],
+    (habitId) => {
+      if (!habitId) return false;
+      const today = localTodayKey();
+      if (sessionClaimKeys.includes(`${today}:${habitId}`)) return false;
+      return !recentTransactions.some(
+        (tx) =>
+          tx.type === 'habit_reward' &&
+          tx.habitId === habitId &&
+          tx.rewardDate === today,
+      );
+    },
+    [recentTransactions, sessionClaimKeys],
   );
 
-  const claimReward = useCallback(async (habitId) => {
-    const key = claimKey(habitId);
-    if (!ready || claims.includes(key)) return false;
-
-    const nextBalance = balance + HABIT_REWARD;
-    const nextClaims = [...claims.filter((item) => item.startsWith(todayKey())), key];
-    setBalance(nextBalance);
-    setClaims(nextClaims);
-    await Promise.all([
-      AsyncStorage.setItem(`${BALANCE_KEY}:${userId}`, String(nextBalance)),
-      AsyncStorage.setItem(`${CLAIMS_KEY}:${userId}`, JSON.stringify(nextClaims)),
-    ]);
-    return true;
-  }, [balance, claimKey, claims, ready, userId]);
-
-  const spendCoins = useCallback(async (amount) => {
-    const normalizedAmount = Math.floor(Number(amount));
-    if (!ready || !Number.isFinite(normalizedAmount) || normalizedAmount <= 0 || balance < normalizedAmount) {
-      return false;
-    }
-
-    const nextBalance = balance - normalizedAmount;
-    setBalance(nextBalance);
-    await AsyncStorage.setItem(`${BALANCE_KEY}:${userId}`, String(nextBalance));
-    return true;
-  }, [balance, ready, userId]);
+  const claimReward = useCallback(
+    (habitId) => claimMutation.mutateAsync(habitId),
+    [claimMutation],
+  );
 
   const value = useMemo(
-    () => ({ balance, ready, canClaim, claimReward, spendCoins }),
-    [balance, canClaim, claimReward, ready, spendCoins],
+    () => ({
+      balance,
+      habitReward,
+      recentTransactions,
+      ready,
+      isLoading: walletQuery.isLoading,
+      isError: walletQuery.isError,
+      error: walletQuery.error,
+      refetch: walletQuery.refetch,
+      canClaim,
+      claimReward,
+    }),
+    [
+      balance,
+      canClaim,
+      claimReward,
+      habitReward,
+      ready,
+      recentTransactions,
+      walletQuery.error,
+      walletQuery.isError,
+      walletQuery.isLoading,
+      walletQuery.refetch,
+    ],
   );
 
   return <CoinContext.Provider value={value}>{children}</CoinContext.Provider>;

@@ -36,11 +36,20 @@ function extractMessage(payload, fallback) {
   return fallback;
 }
 
+function getDeviceTimeZone() {
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return typeof timeZone === 'string' && timeZone.trim() ? timeZone.trim() : 'UTC';
+  } catch {
+    return 'UTC';
+  }
+}
+
 function buildApiError(status, payload, { isAuthFailure = false } = {}) {
   const code = typeof payload?.code === 'string' ? payload.code : null;
   const isServerError = typeof status === 'number' && status >= 500;
   const fallback =
-    status === 401 && isAuthFailure
+    (status === 400 || status === 401 || status === 403) && isAuthFailure
       ? 'Oturumunuzun süresi doldu. Lütfen yeniden giriş yapın.'
       : isServerError
         ? `Sunucuya ulaşılamıyor veya geçici bir sunucu hatası oluştu (HTTP ${status}). Lütfen biraz sonra tekrar deneyin.`
@@ -72,6 +81,7 @@ async function performFetch(path, options, accessToken) {
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
+        'X-Timezone': getDeviceTimeZone(),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...options.headers,
       },
@@ -156,12 +166,12 @@ async function refreshAccessToken(failedToken) {
         };
       }
 
-      if (result.status === 401) {
+      if (result.status === 400 || result.status === 401 || result.status === 403) {
         await clearTokens();
         emitAuthInvalidated();
         return {
           accessToken: null,
-          error: buildApiError(401, result.payload, { isAuthFailure: true }),
+          error: buildApiError(result.status, result.payload, { isAuthFailure: true }),
         };
       }
 

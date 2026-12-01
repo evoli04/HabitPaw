@@ -28,5 +28,13 @@ export const createStyles = (colors) => StyleSheet.create({
   frequencySelected: { borderColor: colors.primary, backgroundColor: colors.primaryLight },
   frequencyText: { ...typography.caption, color: colors.textSecondary, textAlign: 'center' },
   frequencyTextSelected: { color: colors.primary, fontWeight: '700' },
+  reminderGroup: { gap: spacing.xs },
+  clearReminder: {
+    alignSelf: 'flex-end',
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.sm,
+  },
+  clearReminderPressed: { opacity: 0.7 },
+  clearReminderText: { ...typography.caption, color: colors.danger, fontWeight: '700' },
   error: { ...typography.caption, color: colors.danger },
 });
