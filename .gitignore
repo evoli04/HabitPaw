@@ -12,6 +12,7 @@ backend/docs/HabitPawGradientPurple.pdf
 dist
 node_modules
 build
+mobile/build-output/
 
 # Logs
 logs
