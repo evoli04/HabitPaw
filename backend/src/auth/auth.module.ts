@@ -8,7 +8,9 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthThrottlerGuard } from './guards/auth-throttler.guard';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { LoginAttemptGuard } from './guards/login-attempt.guard';
 import { parseTtlToSeconds } from './jwt-ttl.util';
+import { LoginAttemptTracker } from './login-attempt.tracker';
 import { JwtStrategy } from './strategies/jwt.strategy';
 
 @Module({
@@ -34,6 +36,8 @@ import { JwtStrategy } from './strategies/jwt.strategy';
     AuthService,
     JwtStrategy,
     AuthThrottlerGuard,
+    LoginAttemptTracker,
+    LoginAttemptGuard,
     { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
   exports: [PassportModule, JwtModule, AuthService],

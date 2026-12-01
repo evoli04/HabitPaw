@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
-import { requestTimingMiddleware } from './common/middleware/request-timing.middleware';
+import { createRequestTimingMiddleware } from './common/middleware/request-timing.middleware';
 import { createValidationPipe } from './common/pipes/validation.pipe';
 
 async function bootstrap() {
@@ -44,9 +44,16 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
 
-  if (configService.get<boolean>('PERF_LOG')) {
-    app.use(requestTimingMiddleware);
-  }
+  const accessLogEnabled =
+    configService.get<boolean>('ACCESS_LOG', false) ||
+    configService.get<boolean>('PERF_LOG', false);
+  const logFormat = configService.get<'text' | 'json'>('LOG_FORMAT', 'text');
+  app.use(
+    createRequestTimingMiddleware({
+      enabled: accessLogEnabled,
+      logFormat,
+    }),
+  );
 
   app.setGlobalPrefix('api');
   app.useGlobalPipes(createValidationPipe());

@@ -258,7 +258,7 @@ describe('Auth & Habits (e2e)', () => {
       code: 'REFRESH_TOKEN_REUSED',
     });
 
-    // The newly rotated token must also have been revoked by reuse detection.
+    // The newly rotated token must also have been revoked by reuse detection (`reuse_detected`).
     const followUpRes = await request(app.getHttpServer())
       .post('/api/auth/refresh')
       .send({ refreshToken: rotatedRefreshToken })
@@ -266,7 +266,7 @@ describe('Auth & Habits (e2e)', () => {
 
     expect(followUpRes.body).toMatchObject({
       statusCode: 401,
-      code: 'REFRESH_TOKEN_REUSED',
+      code: 'INVALID_REFRESH_TOKEN',
     });
   });
 
@@ -362,7 +362,7 @@ describe('Auth & Habits (e2e)', () => {
       .send({ refreshToken: sessionRefreshToken })
       .expect(204);
 
-    // Revoked token cannot be refreshed
+    // Revoked token cannot be refreshed (logout returns INVALID_REFRESH_TOKEN, not reuse)
     const refreshRes = await request(app.getHttpServer())
       .post('/api/auth/refresh')
       .send({ refreshToken: sessionRefreshToken })
@@ -370,7 +370,7 @@ describe('Auth & Habits (e2e)', () => {
 
     expect(refreshRes.body).toMatchObject({
       statusCode: 401,
-      code: 'REFRESH_TOKEN_REUSED',
+      code: 'INVALID_REFRESH_TOKEN',
     });
   });
 });

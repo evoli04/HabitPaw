@@ -89,6 +89,36 @@ describe('envValidationSchema', () => {
     expect(validSmtp.value).toMatchObject({
       SMTP_PORT: 587,
       SMTP_SECURE: false,
+      ACCESS_LOG: true,
+      LOG_FORMAT: 'text',
     });
+  });
+
+  it('defaults ACCESS_LOG to true in production and false in development, and validates LOG_FORMAT', () => {
+    const prod = envValidationSchema.validate(BASE_ENV) as {
+      value: Record<string, unknown>;
+    };
+    expect(prod.value.ACCESS_LOG).toBe(true);
+
+    const prodOff = envValidationSchema.validate({
+      ...BASE_ENV,
+      ACCESS_LOG: false,
+      LOG_FORMAT: 'json',
+    }) as { error?: Error; value: Record<string, unknown> };
+    expect(prodOff.error).toBeUndefined();
+    expect(prodOff.value.ACCESS_LOG).toBe(false);
+    expect(prodOff.value.LOG_FORMAT).toBe('json');
+
+    const dev = envValidationSchema.validate({
+      ...BASE_ENV,
+      NODE_ENV: 'development',
+    }) as { value: Record<string, unknown> };
+    expect(dev.value.ACCESS_LOG).toBe(false);
+
+    const badFormat = envValidationSchema.validate({
+      ...BASE_ENV,
+      LOG_FORMAT: 'xml',
+    });
+    expect(badFormat.error).toBeDefined();
   });
 });

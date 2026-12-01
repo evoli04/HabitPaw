@@ -172,8 +172,40 @@ describe('ApiExceptionFilter', () => {
 
     const firstCall = errorSpy.mock.calls[0] as unknown[] | undefined;
     const logged = typeof firstCall?.[0] === 'string' ? firstCall[0] : '';
+    const stack = typeof firstCall?.[1] === 'string' ? firstCall[1] : '';
+    expect(logged).toContain('[unknown]');
     expect(logged).not.toContain('SENSITIVE_DB_URL');
     expect(logged).not.toContain('sk-super-secret-key');
+    expect(stack).toContain('Error: SENSITIVE_DB_URL');
+    expect(JSON.stringify(json.mock.calls)).not.toContain('SENSITIVE_DB_URL');
+  });
+
+  it('includes requestId and stack in 500 error log without exposing stack in JSON body', () => {
+    const json = jest.fn();
+    const status = jest.fn().mockReturnValue({ json });
+    const host = {
+      switchToHttp: () => ({
+        getResponse: () => ({ status }),
+        getRequest: () => ({
+          method: 'GET',
+          path: '/api/crash',
+          requestId: 'req-crash-9999',
+          headers: {},
+        }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    filter.catch(new Error('Boom'), host);
+
+    expect(status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 500,
+      code: 'INTERNAL_SERVER_ERROR',
+      message: 'Internal server error',
+    });
+    const call = errorSpy.mock.calls[0] as [string, string];
+    expect(call[0]).toContain('[req-crash-9999]');
+    expect(call[1]).toContain('Error: Boom');
   });
 
   it('masks generic InternalServerErrorException without leaking details', () => {

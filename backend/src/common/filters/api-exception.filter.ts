@@ -36,7 +36,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
     const res = ctx.getResponse<Response>();
-    const req = ctx.getRequest<Request>();
+    const req = ctx.getRequest<Request & { requestId?: string }>();
+    const requestId = req?.requestId ?? 'unknown';
 
     if (exception instanceof ThrottlerException) {
       const body: ApiErrorBody = {
@@ -57,7 +58,8 @@ export class ApiExceptionFilter implements ExceptionFilter {
         !(exception instanceof ApiException)
       ) {
         this.logger.error(
-          `HTTP 500 (${exception.name}) on ${req?.method ?? '?'} ${req?.path ?? '?'}`,
+          `[${requestId}] HTTP 500 (${exception.name}) on ${req?.method ?? '?'} ${req?.path ?? '?'}`,
+          exception.stack,
         );
         const body: ApiErrorBody = {
           statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -100,11 +102,13 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    // Log only high-level metadata (no request headers, body, or raw SDK payloads).
+    // Log only high-level metadata + stack (no request headers, body, or raw SDK payloads).
     const errorName =
       exception instanceof Error ? exception.name : 'UnknownError';
+    const stack = exception instanceof Error ? exception.stack : undefined;
     this.logger.error(
-      `Unhandled ${errorName} on ${req?.method ?? '?'} ${req?.path ?? '?'}`,
+      `[${requestId}] Unhandled ${errorName} on ${req?.method ?? '?'} ${req?.path ?? '?'}`,
+      stack,
     );
 
     const body: ApiErrorBody = {

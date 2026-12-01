@@ -7,10 +7,11 @@ import {
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma } from '@prisma/client';
+import { Prisma, RefreshTokenRevokeReason } from '@prisma/client';
 import { ApiException } from '../common/exceptions/api.exception';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { LoginAttemptTracker } from './login-attempt.tracker';
 import {
   AuthResponseDto,
   MeResponseDto,
@@ -93,6 +94,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly mailService: MailService,
+    private readonly loginAttemptTracker: LoginAttemptTracker,
     configService: ConfigService,
   ) {
     const rawAccessTtl = configService.get<string>('JWT_ACCESS_TTL', '15m');
@@ -148,6 +150,14 @@ export class AuthService {
 
   async login(dto: LoginDto): Promise<AuthResponseDto> {
     const email = dto.email.trim().toLowerCase();
+    if (this.loginAttemptTracker.checkBlocked(email) !== null) {
+      throw new ApiException(
+        HttpStatus.TOO_MANY_REQUESTS,
+        'TOO_MANY_ATTEMPTS',
+        'Too many failed login attempts, please try again later',
+      );
+    }
+
     const profile = await this.prisma.profile.findUnique({
       where: { email },
       select: {
@@ -166,6 +176,7 @@ export class AuthService {
     );
 
     if (!profile || !passwordMatches) {
+      this.loginAttemptTracker.recordFailure(email);
       throw new ApiException(
         HttpStatus.UNAUTHORIZED,
         'INVALID_CREDENTIALS',
@@ -173,6 +184,7 @@ export class AuthService {
       );
     }
 
+    this.loginAttemptTracker.reset(email);
     await this.cleanupStaleRefreshTokens(profile.id);
     const tokens = await this.issueTokenPair(profile.id, profile.email);
     return {
@@ -195,6 +207,7 @@ export class AuthService {
         userId: true,
         expiresAt: true,
         revokedAt: true,
+        revokeReason: true,
         user: {
           select: {
             id: true,
@@ -215,14 +228,25 @@ export class AuthService {
     const now = new Date();
 
     if (existing.revokedAt !== null) {
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: existing.userId, revokedAt: null },
-        data: { revokedAt: now },
-      });
+      if (existing.revokeReason === RefreshTokenRevokeReason.rotated) {
+        await this.prisma.refreshToken.updateMany({
+          where: { userId: existing.userId, revokedAt: null },
+          data: {
+            revokedAt: now,
+            revokeReason: RefreshTokenRevokeReason.reuse_detected,
+          },
+        });
+        throw new ApiException(
+          HttpStatus.UNAUTHORIZED,
+          'REFRESH_TOKEN_REUSED',
+          'Refresh token has already been used',
+        );
+      }
+
       throw new ApiException(
         HttpStatus.UNAUTHORIZED,
-        'REFRESH_TOKEN_REUSED',
-        'Refresh token has already been used',
+        'INVALID_REFRESH_TOKEN',
+        'Invalid or expired refresh token',
       );
     }
 
@@ -243,13 +267,34 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       const revoked = await tx.refreshToken.updateMany({
         where: { id: existing.id, revokedAt: null },
-        data: { revokedAt: now },
+        data: {
+          revokedAt: now,
+          revokeReason: RefreshTokenRevokeReason.rotated,
+        },
       });
 
       if (revoked.count === 0) {
+        const latest = await tx.refreshToken.findUnique({
+          where: { id: existing.id },
+          select: { revokeReason: true },
+        });
+        if (
+          latest?.revokeReason &&
+          latest.revokeReason !== RefreshTokenRevokeReason.rotated
+        ) {
+          throw new ApiException(
+            HttpStatus.UNAUTHORIZED,
+            'INVALID_REFRESH_TOKEN',
+            'Invalid or expired refresh token',
+          );
+        }
+
         await tx.refreshToken.updateMany({
           where: { userId: existing.userId, revokedAt: null },
-          data: { revokedAt: now },
+          data: {
+            revokedAt: now,
+            revokeReason: RefreshTokenRevokeReason.reuse_detected,
+          },
         });
         throw new ApiException(
           HttpStatus.UNAUTHORIZED,
@@ -285,7 +330,10 @@ export class AuthService {
     const tokenHash = hashRefreshToken(dto.refreshToken);
     await this.prisma.refreshToken.updateMany({
       where: { tokenHash, revokedAt: null },
-      data: { revokedAt: new Date() },
+      data: {
+        revokedAt: new Date(),
+        revokeReason: RefreshTokenRevokeReason.logout,
+      },
     });
   }
 
@@ -392,7 +440,10 @@ export class AuthService {
 
       await tx.refreshToken.updateMany({
         where: { userId, revokedAt: null },
-        data: { revokedAt: now },
+        data: {
+          revokedAt: now,
+          revokeReason: RefreshTokenRevokeReason.password_change,
+        },
       });
 
       await tx.refreshToken.create({
@@ -745,7 +796,10 @@ export class AuthService {
 
       await tx.refreshToken.updateMany({
         where: { userId: profile.id, revokedAt: null },
-        data: { revokedAt: now },
+        data: {
+          revokedAt: now,
+          revokeReason: RefreshTokenRevokeReason.reset,
+        },
       });
 
       return true;

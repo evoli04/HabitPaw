@@ -18,6 +18,14 @@ enum CoinTransactionType {
   purchase
 }
 
+enum RefreshTokenRevokeReason {
+  rotated
+  logout
+  password_change
+  reset
+  reuse_detected
+}
+
 model Profile {
   id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email        String   @unique
@@ -54,12 +62,13 @@ model PasswordResetCode {
 }
 
 model RefreshToken {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  tokenHash String    @unique @map("token_hash")
-  expiresAt DateTime  @map("expires_at") @db.Timestamptz
-  revokedAt DateTime? @map("revoked_at") @db.Timestamptz
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  id           String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String                    @map("user_id") @db.Uuid
+  tokenHash    String                    @unique @map("token_hash")
+  expiresAt    DateTime                  @map("expires_at") @db.Timestamptz
+  revokedAt    DateTime?                 @map("revoked_at") @db.Timestamptz
+  revokeReason RefreshTokenRevokeReason? @map("revoke_reason")
+  createdAt    DateTime                  @default(now()) @map("created_at") @db.Timestamptz
 
   user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
 

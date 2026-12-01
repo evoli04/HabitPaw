@@ -34,4 +34,10 @@ export const envValidationSchema = Joi.object({
   }),
   SWAGGER_ENABLED: Joi.bool().default(false),
   PERF_LOG: Joi.bool().default(false),
+  ACCESS_LOG: Joi.bool().when('NODE_ENV', {
+    is: 'production',
+    then: Joi.bool().default(true),
+    otherwise: Joi.bool().default(false),
+  }),
+  LOG_FORMAT: Joi.string().valid('text', 'json').default('text'),
 });

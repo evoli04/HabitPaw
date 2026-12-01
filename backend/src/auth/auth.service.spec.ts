@@ -2,7 +2,7 @@ import { HttpStatus, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
-import { Prisma } from '@prisma/client';
+import { Prisma, RefreshTokenRevokeReason } from '@prisma/client';
 import { ApiException } from '../common/exceptions/api.exception';
 import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -12,6 +12,7 @@ import {
   hashResetCode,
   verifyResetCode,
 } from './auth.service';
+import { LoginAttemptTracker } from './login-attempt.tracker';
 import { hashPassword } from './password.util';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -94,6 +95,7 @@ describe('AuthService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
+        LoginAttemptTracker,
         { provide: PrismaService, useValue: prismaMock },
         { provide: JwtService, useValue: jwtMock },
         { provide: MailService, useValue: mailMock },
@@ -237,6 +239,29 @@ describe('AuthService', () => {
       });
       expect(unknownEmailBody).toEqual(wrongPwBody);
     });
+    it('locks out an email (existing or unknown) with 429 TOO_MANY_ATTEMPTS after 10 failures', async () => {
+      prismaMock.profile.findUnique.mockResolvedValue(null);
+
+      for (let i = 0; i < 10; i += 1) {
+        await expectApiError(
+          service.login({
+            email: 'unknown@example.com',
+            password: 'wrong-password',
+          }),
+          HttpStatus.UNAUTHORIZED,
+          'INVALID_CREDENTIALS',
+        );
+      }
+
+      await expectApiError(
+        service.login({
+          email: 'UNKNOWN@example.com',
+          password: 'wrong-password',
+        }),
+        HttpStatus.TOO_MANY_REQUESTS,
+        'TOO_MANY_ATTEMPTS',
+      );
+    });
   });
 
   describe('refresh', () => {
@@ -281,12 +306,13 @@ describe('AuthService', () => {
       });
     });
 
-    it('detects reuse of an already-revoked token, revokes ALL user tokens, and throws 401 REFRESH_TOKEN_REUSED', async () => {
+    it('detects reuse of an already-rotated token, revokes ALL user tokens with reuse_detected, and throws 401 REFRESH_TOKEN_REUSED', async () => {
       prismaMock.refreshToken.findUnique.mockResolvedValue({
         id: 'rt-revoked',
         userId: USER_ID,
         expiresAt: new Date(Date.now() + 3_600_000),
         revokedAt: new Date(Date.now() - 60_000),
+        revokeReason: RefreshTokenRevokeReason.rotated,
         user: { id: USER_ID, email: 'ada@example.com' },
       });
       prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 2 });
@@ -300,8 +326,32 @@ describe('AuthService', () => {
       expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { userId: USER_ID, revokedAt: null },
+          data: {
+            revokedAt: expect.any(Date) as Date,
+            revokeReason: RefreshTokenRevokeReason.reuse_detected,
+          },
         }),
       );
+      expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a logout-revoked token with 401 INVALID_REFRESH_TOKEN without revoking other sessions', async () => {
+      prismaMock.refreshToken.findUnique.mockResolvedValue({
+        id: 'rt-logged-out',
+        userId: USER_ID,
+        expiresAt: new Date(Date.now() + 3_600_000),
+        revokedAt: new Date(Date.now() - 60_000),
+        revokeReason: RefreshTokenRevokeReason.logout,
+        user: { id: USER_ID, email: 'ada@example.com' },
+      });
+
+      await expectApiError(
+        service.refresh({ refreshToken: 'logged-out-token' }),
+        HttpStatus.UNAUTHORIZED,
+        'INVALID_REFRESH_TOKEN',
+      );
+
+      expect(prismaMock.refreshToken.updateMany).not.toHaveBeenCalled();
       expect(prismaMock.refreshToken.create).not.toHaveBeenCalled();
     });
 
@@ -575,6 +625,7 @@ describe('AuthService', () => {
       const prodModule = await Test.createTestingModule({
         providers: [
           AuthService,
+          LoginAttemptTracker,
           { provide: PrismaService, useValue: prismaMock },
           { provide: JwtService, useValue: jwtMock },
           { provide: MailService, useValue: mailMock },

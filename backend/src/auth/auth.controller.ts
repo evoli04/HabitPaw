@@ -41,6 +41,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateMeDto } from './dto/update-me.dto';
 import { AuthThrottlerGuard } from './guards/auth-throttler.guard';
+import { LoginAttemptGuard } from './guards/login-attempt.guard';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -57,7 +58,7 @@ export class AuthController {
   }
 
   @Public()
-  @UseGuards(AuthThrottlerGuard)
+  @UseGuards(AuthThrottlerGuard, LoginAttemptGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Authenticate with email and password' })
