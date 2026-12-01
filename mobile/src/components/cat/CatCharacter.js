@@ -1,6 +1,7 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Animated, Image, Text, useWindowDimensions, View } from 'react-native';
-import { styles } from './CatCharacter.styles';
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { createStyles } from './CatCharacter.styles';
 
 const moodImages = {
   neutral: require('../../../assets/cats/cat.png'),
@@ -11,6 +12,8 @@ const moodImages = {
 };
 
 function CatCharacter({ mood = 'neutral', size = 'large', animated = true, prominent = false }) {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const isSmall = size === 'small';
   const { width, height } = useWindowDimensions();
   const responsiveSize = prominent

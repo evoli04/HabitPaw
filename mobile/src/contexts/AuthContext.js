@@ -15,7 +15,7 @@ export function AuthProvider({ children }) {
   const applySession = useCallback(
     (nextSession) => {
       const nextUserId = nextSession?.user?.id ?? null;
-      if (activeUserIdRef.current !== nextUserId) {
+      if (!nextSession || activeUserIdRef.current !== nextUserId) {
         queryClient.clear();
         activeUserIdRef.current = nextUserId;
       }
@@ -23,6 +23,18 @@ export function AuthProvider({ children }) {
     },
     [queryClient],
   );
+
+  const updateUser = useCallback((nextUser) => {
+    if (!nextUser) return;
+    setSession((current) =>
+      current
+        ? {
+            ...current,
+            user: { ...current.user, ...nextUser },
+          }
+        : current,
+    );
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -78,8 +90,9 @@ export function AuthProvider({ children }) {
       signIn: authService.signIn,
       signUp: authService.signUp,
       signOut: authService.signOut,
+      updateUser,
     }),
-    [session, initializing],
+    [session, initializing, updateUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
