@@ -9,6 +9,7 @@ import { ProgressService } from './progress.service';
 import { ProgressQueryDto, ProgressRange } from './dto/progress-query.dto';
 import { ProgressResponseDto } from './dto/progress-response.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { UserTimezone } from '../common/decorators/timezone.decorator';
 import type { AuthenticatedUser } from '../common/interfaces/authenticated-user.interface';
 
 @ApiTags('progress')
@@ -29,10 +30,12 @@ export class ProgressController {
   getProgress(
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: ProgressQueryDto,
+    @UserTimezone() timeZone: string,
   ): Promise<ProgressResponseDto> {
     return this.progressService.getProgress(
       user.id,
       query.range ?? ProgressRange.week,
+      timeZone,
     );
   }
 }

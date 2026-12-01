@@ -1,11 +1,17 @@
-import { HttpStatus } from '@nestjs/common';
+import { HttpStatus, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { Prisma } from '@prisma/client';
 import { ApiException } from '../common/exceptions/api.exception';
+import { MailService } from '../mail/mail.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { AuthService, hashRefreshToken } from './auth.service';
+import {
+  AuthService,
+  hashRefreshToken,
+  hashResetCode,
+  verifyResetCode,
+} from './auth.service';
 import { hashPassword } from './password.util';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -34,6 +40,8 @@ describe('AuthService', () => {
     profile: {
       create: jest.fn(),
       findUnique: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
     },
     refreshToken: {
       create: jest.fn(),
@@ -41,6 +49,17 @@ describe('AuthService', () => {
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
     },
+    passwordResetCode: {
+      findFirst: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    habit: { findMany: jest.fn() },
+    habitCompletion: { findMany: jest.fn() },
+    coinTransaction: { findMany: jest.fn() },
+    userShopItem: { findMany: jest.fn() },
+    aiRecommendation: { findMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -48,16 +67,24 @@ describe('AuthService', () => {
     signAsync: jest.fn(),
   };
 
+  const mailMock = {
+    isConfigured: jest.fn().mockReturnValue(true),
+    sendPasswordResetCode: jest.fn().mockResolvedValue(undefined),
+  };
+
   const configMock = {
     get: jest.fn((key: string, defaultValue?: unknown) => {
       if (key === 'JWT_ACCESS_TTL') return '15m';
       if (key === 'JWT_REFRESH_TTL_DAYS') return 30;
+      if (key === 'NODE_ENV') return 'test';
       return defaultValue;
     }),
   };
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mailMock.isConfigured.mockReturnValue(true);
+    mailMock.sendPasswordResetCode.mockResolvedValue(undefined);
     jwtMock.signAsync.mockResolvedValue('signed.jwt.token');
     prismaMock.$transaction.mockImplementation(
       (callback: (tx: typeof prismaMock) => Promise<unknown>) =>
@@ -69,6 +96,7 @@ describe('AuthService', () => {
         AuthService,
         { provide: PrismaService, useValue: prismaMock },
         { provide: JwtService, useValue: jwtMock },
+        { provide: MailService, useValue: mailMock },
         { provide: ConfigService, useValue: configMock },
       ],
     }).compile();
@@ -370,6 +398,270 @@ describe('AuthService', () => {
         service.getMe(USER_ID),
         HttpStatus.UNAUTHORIZED,
         'UNAUTHORIZED',
+      );
+    });
+  });
+
+  describe('updateMe', () => {
+    it('updates profile name when displayName is provided', async () => {
+      const updated = {
+        id: USER_ID,
+        email: 'ada@example.com',
+        name: 'New Ada',
+        coinBalance: 0,
+        createdAt: CREATED_AT,
+      };
+      prismaMock.profile.update.mockResolvedValue(updated);
+
+      await expect(
+        service.updateMe(USER_ID, { displayName: 'New Ada' }),
+      ).resolves.toEqual(updated);
+      expect(prismaMock.profile.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: USER_ID },
+          data: { name: 'New Ada' },
+        }),
+      );
+    });
+  });
+
+  describe('changePassword', () => {
+    it('verifies currentPassword, revokes all old tokens, and issues a new token pair', async () => {
+      const oldHash = await hashPassword('OldStrong123!');
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        email: 'ada@example.com',
+        name: 'Ada',
+        passwordHash: oldHash,
+        createdAt: CREATED_AT,
+      });
+      prismaMock.profile.update.mockResolvedValue({ id: USER_ID });
+      prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 2 });
+      prismaMock.refreshToken.create.mockResolvedValue({ id: 'rt-new' });
+
+      const result = await service.changePassword(USER_ID, {
+        currentPassword: 'OldStrong123!',
+        newPassword: 'NewStrong456!',
+      });
+
+      expect(result.accessToken).toBe('signed.jwt.token');
+      expect(result.refreshToken).toBeTruthy();
+      expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: USER_ID, revokedAt: null },
+        }),
+      );
+      expect(prismaMock.profile.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: USER_ID },
+          data: {
+            passwordHash: expect.stringMatching(
+              /^scrypt\$16384\$8\$1\$/,
+            ) as string,
+          },
+        }),
+      );
+    });
+
+    it('throws 401 INVALID_CREDENTIALS when currentPassword is wrong', async () => {
+      const oldHash = await hashPassword('OldStrong123!');
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        email: 'ada@example.com',
+        name: 'Ada',
+        passwordHash: oldHash,
+        createdAt: CREATED_AT,
+      });
+
+      await expectApiError(
+        service.changePassword(USER_ID, {
+          currentPassword: 'WrongPassword!',
+          newPassword: 'NewStrong456!',
+        }),
+        HttpStatus.UNAUTHORIZED,
+        'INVALID_CREDENTIALS',
+      );
+    });
+  });
+
+  describe('deleteAccount', () => {
+    it('verifies password and deletes profile inside a transaction', async () => {
+      const passwordHash = await hashPassword('StrongPass123!');
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        passwordHash,
+      });
+      prismaMock.profile.delete.mockResolvedValue({ id: USER_ID });
+
+      await expect(
+        service.deleteAccount(USER_ID, { password: 'StrongPass123!' }),
+      ).resolves.toBeUndefined();
+      expect(prismaMock.profile.delete).toHaveBeenCalledWith({
+        where: { id: USER_ID },
+      });
+    });
+
+    it('throws 401 INVALID_CREDENTIALS when password is wrong', async () => {
+      const passwordHash = await hashPassword('StrongPass123!');
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        passwordHash,
+      });
+
+      await expectApiError(
+        service.deleteAccount(USER_ID, { password: 'WrongPassword!' }),
+        HttpStatus.UNAUTHORIZED,
+        'INVALID_CREDENTIALS',
+      );
+      expect(prismaMock.profile.delete).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('exportData', () => {
+    it('exports profile and user domain data with ISO timestamps and without secrets', async () => {
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        email: 'ada@example.com',
+        name: 'Ada',
+        coinBalance: 30,
+        createdAt: CREATED_AT,
+      });
+      prismaMock.habit.findMany.mockResolvedValue([
+        {
+          id: 'h-1',
+          title: 'Walk',
+          description: null,
+          frequency: 'daily',
+          reminderTime: new Date('1970-01-01T08:30:00.000Z'),
+          isActive: true,
+          createdAt: CREATED_AT,
+        },
+      ]);
+      prismaMock.habitCompletion.findMany.mockResolvedValue([
+        {
+          id: 'hc-1',
+          habitId: 'h-1',
+          completionDate: new Date('2026-12-01T00:00:00.000Z'),
+          createdAt: CREATED_AT,
+        },
+      ]);
+      prismaMock.coinTransaction.findMany.mockResolvedValue([]);
+      prismaMock.userShopItem.findMany.mockResolvedValue([]);
+      prismaMock.aiRecommendation.findMany.mockResolvedValue([]);
+
+      const exported = await service.exportData(USER_ID);
+      expect(exported.profile.createdAt).toBe(CREATED_AT.toISOString());
+      expect(exported.habits[0].reminderTime).toBe('08:30');
+      expect(exported.completions[0].completionDate).toBe('2026-12-01');
+      expect(JSON.stringify(exported)).not.toContain('passwordHash');
+    });
+  });
+
+  describe('forgotPassword and resetPassword', () => {
+    it('hashes and verifies reset codes with timingSafeEqual', () => {
+      const hash = hashResetCode(USER_ID, '654321');
+      expect(verifyResetCode(USER_ID, '654321', hash)).toBe(true);
+      expect(verifyResetCode(USER_ID, '000000', hash)).toBe(false);
+    });
+
+    it('returns 503 PASSWORD_RESET_UNAVAILABLE in production when SMTP is not configured', async () => {
+      const prodConfig = {
+        get: jest.fn((key: string, def?: unknown) =>
+          key === 'NODE_ENV' ? 'production' : def,
+        ),
+      } as unknown as ConfigService;
+      mailMock.isConfigured.mockReturnValue(false);
+
+      const prodModule = await Test.createTestingModule({
+        providers: [
+          AuthService,
+          { provide: PrismaService, useValue: prismaMock },
+          { provide: JwtService, useValue: jwtMock },
+          { provide: MailService, useValue: mailMock },
+          { provide: ConfigService, useValue: prodConfig },
+        ],
+      }).compile();
+
+      const prodService = prodModule.get(AuthService);
+      await expectApiError(
+        prodService.forgotPassword({ email: 'ada@example.com' }),
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'PASSWORD_RESET_UNAVAILABLE',
+      );
+    });
+
+    it('logs reset code via Logger.warn in non-production when SMTP is unconfigured and respects 60s cooldown', async () => {
+      mailMock.isConfigured.mockReturnValue(false);
+      const warnSpy = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        email: 'ada@example.com',
+      });
+      prismaMock.passwordResetCode.findFirst.mockResolvedValueOnce(null);
+      prismaMock.passwordResetCode.updateMany.mockResolvedValue({ count: 0 });
+      prismaMock.passwordResetCode.create.mockResolvedValue({ id: 'rc-1' });
+
+      await expect(
+        service.forgotPassword({ email: 'ada@example.com' }),
+      ).resolves.toEqual({ sent: true });
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+
+      // Cooldown active -> no new code generated
+      prismaMock.passwordResetCode.findFirst.mockResolvedValueOnce({
+        id: 'rc-1',
+      });
+      await expect(
+        service.forgotPassword({ email: 'ada@example.com' }),
+      ).resolves.toEqual({ sent: true });
+      expect(prismaMock.passwordResetCode.create).toHaveBeenCalledTimes(1);
+
+      warnSpy.mockRestore();
+    });
+
+    it('increments attempts on wrong reset code and resets password + revokes tokens on valid code', async () => {
+      const codeHash = hashResetCode(USER_ID, '246810');
+      prismaMock.profile.findUnique.mockResolvedValue({ id: USER_ID });
+      prismaMock.passwordResetCode.findFirst.mockResolvedValue({
+        id: 'rc-1',
+        userId: USER_ID,
+        codeHash,
+        expiresAt: new Date(Date.now() + 60_000),
+        attempts: 0,
+        usedAt: null,
+      });
+
+      await expectApiError(
+        service.resetPassword({
+          email: 'ada@example.com',
+          code: '000000',
+          newPassword: 'ValidNewPassword123!',
+        }),
+        HttpStatus.BAD_REQUEST,
+        'INVALID_RESET_CODE',
+      );
+      expect(prismaMock.passwordResetCode.update).toHaveBeenCalledWith({
+        where: { id: 'rc-1' },
+        data: { attempts: { increment: 1 } },
+      });
+
+      prismaMock.passwordResetCode.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.profile.update.mockResolvedValue({ id: USER_ID });
+      prismaMock.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        service.resetPassword({
+          email: 'ada@example.com',
+          code: '246810',
+          newPassword: 'ValidNewPassword123!',
+        }),
+      ).resolves.toBeUndefined();
+      expect(prismaMock.refreshToken.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: USER_ID, revokedAt: null },
+        }),
       );
     });
   });

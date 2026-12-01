@@ -13,9 +13,10 @@ import { HabitStreakResponseDto } from './dto/habit-streak.dto';
 import {
   addDays,
   FREQUENCIES_BY_WEEKDAY,
+  getLocalWeekday,
   STREAK_LOOKBACK_DAYS,
   toIsoDate,
-  toUtcDateOnly,
+  toLocalDateOnly,
 } from './habit-schedule';
 import { computeHabitStreak } from './habit-streak';
 
@@ -25,8 +26,8 @@ function toTimeDate(value?: string | null): Date | null | undefined {
   return new Date(`1970-01-01T${value}:00.000Z`);
 }
 
-function todayDateOnly(): Date {
-  return toUtcDateOnly();
+function todayDateOnly(timeZone = 'UTC'): Date {
+  return toLocalDateOnly(new Date(), timeZone);
 }
 
 @Injectable()
@@ -148,8 +149,12 @@ export class HabitsService {
    *   that pre-existing row but can never see the one inserted here — exactly
    *   one row comes back either way.
    */
-  async complete(userId: string, id: string): Promise<HabitCompletion> {
-    const completionDate = todayDateOnly();
+  async complete(
+    userId: string,
+    id: string,
+    timeZone = 'UTC',
+  ): Promise<HabitCompletion> {
+    const completionDate = todayDateOnly(timeZone);
     const rows = await this.prisma.$queryRaw<HabitCompletion[]>`
       with owned as (
         select id from habits where id = ${id}::uuid and user_id = ${userId}::uuid
@@ -184,6 +189,7 @@ export class HabitsService {
   async claimReward(
     userId: string,
     id: string,
+    timeZone = 'UTC',
   ): Promise<ClaimRewardResponseDto> {
     // Ownership and proof-of-completion in one query rather than two: the
     // relation filter carries the completion check, so a wrong id and an
@@ -193,7 +199,7 @@ export class HabitsService {
       select: {
         id: true,
         completions: {
-          where: { completionDate: todayDateOnly() },
+          where: { completionDate: todayDateOnly(timeZone) },
           select: { id: true },
           take: 1,
         },
@@ -206,7 +212,7 @@ export class HabitsService {
       );
     }
 
-    return this.coins.awardHabitReward(userId, id);
+    return this.coins.awardHabitReward(userId, id, timeZone);
   }
 
   /**
@@ -217,8 +223,8 @@ export class HabitsService {
    * the `owned` CTE. A data-modifying CTE always runs to completion, even
    * though the outer query never reads `deleted`.
    */
-  async uncomplete(userId: string, id: string) {
-    const completionDate = todayDateOnly();
+  async uncomplete(userId: string, id: string, timeZone = 'UTC') {
+    const completionDate = todayDateOnly(timeZone);
     const [{ owned }] = await this.prisma.$queryRaw<{ owned: boolean }[]>`
       with owned as (
         select id from habits where id = ${id}::uuid and user_id = ${userId}::uuid
@@ -243,8 +249,12 @@ export class HabitsService {
    * habit still has a history worth showing. The completions come back through
    * the relation select, so this is one Prisma call, as in `claimReward`.
    */
-  async getStreak(userId: string, id: string): Promise<HabitStreakResponseDto> {
-    const today = todayDateOnly();
+  async getStreak(
+    userId: string,
+    id: string,
+    timeZone = 'UTC',
+  ): Promise<HabitStreakResponseDto> {
+    const today = todayDateOnly(timeZone);
     const from = addDays(today, -(STREAK_LOOKBACK_DAYS - 1));
 
     const habit = await this.prisma.habit.findFirst({
@@ -266,7 +276,7 @@ export class HabitsService {
     );
     const { current, longest } = computeHabitStreak({
       frequency: habit.frequency,
-      bornOn: toUtcDateOnly(habit.createdAt),
+      bornOn: toLocalDateOnly(habit.createdAt, timeZone),
       completedOn,
       from,
       to: today,
@@ -288,10 +298,11 @@ export class HabitsService {
     };
   }
 
-  async getTodayForUser(userId: string) {
+  async getTodayForUser(userId: string, timeZone = 'UTC') {
+    const now = new Date();
     const applicableFrequencies =
-      FREQUENCIES_BY_WEEKDAY[new Date().getUTCDay()];
-    const completionDate = todayDateOnly();
+      FREQUENCIES_BY_WEEKDAY[getLocalWeekday(now, timeZone)];
+    const completionDate = toLocalDateOnly(now, timeZone);
 
     // A filtered `_count` compiles into the same SELECT (LEFT JOIN on a
     // grouped subquery); `include: { completions }` was a second query.

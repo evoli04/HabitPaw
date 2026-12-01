@@ -1,19 +1,34 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import {
+  createHash,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from 'node:crypto';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
 import { ApiException } from '../common/exceptions/api.exception';
+import { MailService } from '../mail/mail.service';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   AuthResponseDto,
   MeResponseDto,
   RefreshResponseDto,
 } from './dto/auth-response.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
+import { DeleteAccountDto } from './dto/delete-account.dto';
+import { ExportDataResponseDto } from './dto/export-data.dto';
+import {
+  ForgotPasswordDto,
+  ForgotPasswordResponseDto,
+} from './dto/forgot-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { LogoutDto } from './dto/logout.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { UpdateMeDto } from './dto/update-me.dto';
 import { parseTtlToSeconds } from './jwt-ttl.util';
 import {
   DUMMY_PASSWORD_HASH,
@@ -24,9 +39,29 @@ import {
 const REFRESH_TOKEN_BYTES = 32;
 const MS_PER_DAY = 86_400_000;
 const REFRESH_TOKEN_RETENTION_DAYS = 7;
+const RESET_CODE_TTL_MS = 15 * 60_000;
+const RESET_CODE_COOLDOWN_MS = 60_000;
+const MAX_RESET_ATTEMPTS = 5;
 
 export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+export function hashResetCode(userId: string, code: string): string {
+  return createHash('sha256').update(`${userId}:${code}`).digest('hex');
+}
+
+export function verifyResetCode(
+  userId: string,
+  code: string,
+  storedHash: string,
+): boolean {
+  const candidate = Buffer.from(hashResetCode(userId, code), 'hex');
+  const expected = Buffer.from(storedHash, 'hex');
+  if (candidate.length === 0 || candidate.length !== expected.length) {
+    return false;
+  }
+  return timingSafeEqual(candidate, expected);
 }
 
 function generateRefreshToken(): string {
@@ -40,19 +75,31 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+function isNotFoundError(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2025'
+  );
+}
+
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly accessTtlSeconds: number;
   private readonly refreshTtlDays: number;
+  private readonly isProduction: boolean;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    private readonly mailService: MailService,
     configService: ConfigService,
   ) {
     const rawAccessTtl = configService.get<string>('JWT_ACCESS_TTL', '15m');
     this.accessTtlSeconds = parseTtlToSeconds(rawAccessTtl, 900);
     this.refreshTtlDays = configService.get<number>('JWT_REFRESH_TTL_DAYS', 30);
+    this.isProduction =
+      configService.get<string>('NODE_ENV', 'development') === 'production';
   }
 
   async register(dto: RegisterDto): Promise<AuthResponseDto> {
@@ -263,6 +310,454 @@ export class AuthService {
     }
 
     return profile;
+  }
+
+  async updateMe(userId: string, dto: UpdateMeDto): Promise<MeResponseDto> {
+    if (dto.displayName === undefined) {
+      return this.getMe(userId);
+    }
+
+    try {
+      return await this.prisma.profile.update({
+        where: { id: userId },
+        data: { name: dto.displayName },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          coinBalance: true,
+          createdAt: true,
+        },
+      });
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        throw new ApiException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'User not found',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async changePassword(
+    userId: string,
+    dto: ChangePasswordDto,
+  ): Promise<AuthResponseDto> {
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        passwordHash: true,
+        createdAt: true,
+      },
+    });
+
+    if (!profile) {
+      throw new ApiException(
+        HttpStatus.UNAUTHORIZED,
+        'UNAUTHORIZED',
+        'User not found',
+      );
+    }
+
+    const passwordMatches = await verifyPassword(
+      dto.currentPassword,
+      profile.passwordHash,
+    );
+    if (!passwordMatches) {
+      throw new ApiException(
+        HttpStatus.UNAUTHORIZED,
+        'INVALID_CREDENTIALS',
+        'Invalid current password',
+      );
+    }
+
+    const newPasswordHash = await hashPassword(dto.newPassword);
+    const now = new Date();
+    const newRefreshToken = generateRefreshToken();
+    const newTokenHash = hashRefreshToken(newRefreshToken);
+    const newExpiresAt = new Date(
+      now.getTime() + this.refreshTtlDays * MS_PER_DAY,
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.profile.update({
+        where: { id: userId },
+        data: { passwordHash: newPasswordHash },
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+
+      await tx.refreshToken.create({
+        data: {
+          userId,
+          tokenHash: newTokenHash,
+          expiresAt: newExpiresAt,
+        },
+      });
+    });
+
+    const accessToken = await this.signAccessToken(profile.id, profile.email);
+    return {
+      accessToken,
+      refreshToken: newRefreshToken,
+      expiresIn: this.accessTtlSeconds,
+      user: {
+        id: profile.id,
+        email: profile.email,
+        name: profile.name,
+        createdAt: profile.createdAt,
+      },
+    };
+  }
+
+  async deleteAccount(userId: string, dto: DeleteAccountDto): Promise<void> {
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: userId },
+      select: { id: true, passwordHash: true },
+    });
+
+    if (!profile) {
+      throw new ApiException(
+        HttpStatus.UNAUTHORIZED,
+        'UNAUTHORIZED',
+        'User not found',
+      );
+    }
+
+    const passwordMatches = await verifyPassword(
+      dto.password,
+      profile.passwordHash,
+    );
+    if (!passwordMatches) {
+      throw new ApiException(
+        HttpStatus.UNAUTHORIZED,
+        'INVALID_CREDENTIALS',
+        'Invalid password',
+      );
+    }
+
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.profile.delete({ where: { id: userId } });
+      });
+    } catch (error) {
+      if (isNotFoundError(error)) {
+        throw new ApiException(
+          HttpStatus.UNAUTHORIZED,
+          'UNAUTHORIZED',
+          'User not found',
+        );
+      }
+      throw error;
+    }
+  }
+
+  async exportData(userId: string): Promise<ExportDataResponseDto> {
+    const profile = await this.prisma.profile.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        coinBalance: true,
+        createdAt: true,
+      },
+    });
+
+    if (!profile) {
+      throw new ApiException(
+        HttpStatus.UNAUTHORIZED,
+        'UNAUTHORIZED',
+        'User not found',
+      );
+    }
+
+    const [
+      habits,
+      completions,
+      coinTransactions,
+      purchases,
+      aiRecommendations,
+    ] = await Promise.all([
+      this.prisma.habit.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          frequency: true,
+          reminderTime: true,
+          isActive: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.habitCompletion.findMany({
+        where: { userId },
+        orderBy: { completionDate: 'asc' },
+        select: {
+          id: true,
+          habitId: true,
+          completionDate: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.coinTransaction.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          amount: true,
+          type: true,
+          habitId: true,
+          rewardDate: true,
+          shopItemId: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.userShopItem.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          itemId: true,
+          pricePaid: true,
+          equipped: true,
+          createdAt: true,
+        },
+      }),
+      this.prisma.aiRecommendation.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+        select: {
+          id: true,
+          goal: true,
+          requestContext: true,
+          suggestions: true,
+          model: true,
+          acceptedAt: true,
+          createdAt: true,
+        },
+      }),
+    ]);
+
+    return {
+      exportedAt: new Date().toISOString(),
+      profile: {
+        id: profile.id,
+        email: profile.email,
+        name: profile.name,
+        coinBalance: profile.coinBalance,
+        createdAt: profile.createdAt.toISOString(),
+      },
+      habits: habits.map((habit) => ({
+        id: habit.id,
+        title: habit.title,
+        description: habit.description,
+        frequency: habit.frequency,
+        reminderTime: habit.reminderTime
+          ? habit.reminderTime.toISOString().slice(11, 16)
+          : null,
+        isActive: habit.isActive,
+        createdAt: habit.createdAt.toISOString(),
+      })),
+      completions: completions.map((completion) => ({
+        id: completion.id,
+        habitId: completion.habitId,
+        completionDate: completion.completionDate.toISOString().slice(0, 10),
+        createdAt: completion.createdAt.toISOString(),
+      })),
+      coinTransactions: coinTransactions.map((tx) => ({
+        id: tx.id,
+        amount: tx.amount,
+        type: tx.type,
+        habitId: tx.habitId,
+        rewardDate: tx.rewardDate
+          ? tx.rewardDate.toISOString().slice(0, 10)
+          : null,
+        shopItemId: tx.shopItemId,
+        createdAt: tx.createdAt.toISOString(),
+      })),
+      purchases: purchases.map((purchase) => ({
+        id: purchase.id,
+        itemId: purchase.itemId,
+        pricePaid: purchase.pricePaid,
+        equipped: purchase.equipped,
+        createdAt: purchase.createdAt.toISOString(),
+      })),
+      aiRecommendations: aiRecommendations.map((rec) => ({
+        id: rec.id,
+        goal: rec.goal,
+        requestContext: rec.requestContext,
+        suggestions: rec.suggestions,
+        model: rec.model,
+        acceptedAt: rec.acceptedAt ? rec.acceptedAt.toISOString() : null,
+        createdAt: rec.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async forgotPassword(
+    dto: ForgotPasswordDto,
+  ): Promise<ForgotPasswordResponseDto> {
+    const smtpConfigured = this.mailService.isConfigured();
+    if (!smtpConfigured && this.isProduction) {
+      throw new ApiException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'PASSWORD_RESET_UNAVAILABLE',
+        'Password reset is currently unavailable',
+      );
+    }
+
+    const email = dto.email.trim().toLowerCase();
+    const profile = await this.prisma.profile.findUnique({
+      where: { email },
+      select: { id: true, email: true },
+    });
+
+    if (!profile) {
+      // Perform dummy work for response parity without revealing account existence.
+      hashResetCode('00000000-0000-0000-0000-000000000000', '000000');
+      return { sent: true };
+    }
+
+    const cooldownSince = new Date(Date.now() - RESET_CODE_COOLDOWN_MS);
+    const recent = await this.prisma.passwordResetCode.findFirst({
+      where: {
+        userId: profile.id,
+        createdAt: { gt: cooldownSince },
+      },
+      select: { id: true },
+    });
+    if (recent) {
+      return { sent: true };
+    }
+
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const codeHash = hashResetCode(profile.id, code);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + RESET_CODE_TTL_MS);
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.passwordResetCode.updateMany({
+        where: { userId: profile.id, usedAt: null },
+        data: { usedAt: now },
+      });
+
+      await tx.passwordResetCode.create({
+        data: {
+          userId: profile.id,
+          codeHash,
+          expiresAt,
+        },
+      });
+    });
+
+    if (smtpConfigured) {
+      await this.mailService.sendPasswordResetCode(profile.email, code);
+    } else if (!this.isProduction) {
+      this.logger.warn(
+        `[DEV] Password reset code for ${profile.email}: ${code}`,
+      );
+    }
+
+    return { sent: true };
+  }
+
+  async resetPassword(dto: ResetPasswordDto): Promise<void> {
+    const email = dto.email.trim().toLowerCase();
+    const profile = await this.prisma.profile.findUnique({
+      where: { email },
+      select: { id: true },
+    });
+
+    if (!profile) {
+      throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_RESET_CODE',
+        'Invalid or expired reset code',
+      );
+    }
+
+    const now = new Date();
+    const latest = await this.prisma.passwordResetCode.findFirst({
+      where: { userId: profile.id, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (
+      !latest ||
+      latest.expiresAt <= now ||
+      latest.attempts >= MAX_RESET_ATTEMPTS
+    ) {
+      throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_RESET_CODE',
+        'Invalid or expired reset code',
+      );
+    }
+
+    if (!verifyResetCode(profile.id, dto.code, latest.codeHash)) {
+      const nextAttempts = latest.attempts + 1;
+      await this.prisma.passwordResetCode.update({
+        where: { id: latest.id },
+        data: {
+          attempts: { increment: 1 },
+          ...(nextAttempts >= MAX_RESET_ATTEMPTS ? { usedAt: now } : {}),
+        },
+      });
+      throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_RESET_CODE',
+        'Invalid or expired reset code',
+      );
+    }
+
+    const newPasswordHash = await hashPassword(dto.newPassword);
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.passwordResetCode.updateMany({
+        where: {
+          id: latest.id,
+          usedAt: null,
+          attempts: { lt: MAX_RESET_ATTEMPTS },
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+
+      if (claimed.count === 0) {
+        return false;
+      }
+
+      await tx.profile.update({
+        where: { id: profile.id },
+        data: { passwordHash: newPasswordHash },
+      });
+
+      await tx.refreshToken.updateMany({
+        where: { userId: profile.id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+
+      return true;
+    });
+
+    if (!updated) {
+      throw new ApiException(
+        HttpStatus.BAD_REQUEST,
+        'INVALID_RESET_CODE',
+        'Invalid or expired reset code',
+      );
+    }
   }
 
   private async cleanupStaleRefreshTokens(

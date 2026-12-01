@@ -22,6 +22,12 @@
 | `LLM_TIMEOUT_MS` | `number().integer().min(1000).default(35000)` |
 | `LLM_ALLOW_PRIVATE_BASE_URL` | `bool().default(false)` (`false` enforced when `NODE_ENV=production`) |
 | `CORS_ORIGINS` | `string().allow('').optional()` (comma-separated allowlist; disabled when empty) |
+| `SMTP_HOST` | `string().allow('').optional()` |
+| `SMTP_PORT` | `number().integer().min(1).max(65535).default(587)` |
+| `SMTP_SECURE` | `bool().default(false)` |
+| `SMTP_USER` | `string().allow('').optional()` |
+| `SMTP_PASS` | `string().allow('').optional()` |
+| `MAIL_FROM` | `string().min(1).required()` when `SMTP_HOST` is non-empty, else optional |
 | `SWAGGER_ENABLED` | `bool().default(false)` |
 | `PERF_LOG` | `bool().default(false)` |
 

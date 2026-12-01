@@ -31,10 +31,26 @@ model Profile {
   cats              Cat[]
   aiRecommendations AiRecommendation[]
   coinTransactions  CoinTransaction[]
-  shopItems         UserShopItem[]
-  refreshTokens     RefreshToken[]
+  shopItems          UserShopItem[]
+  refreshTokens      RefreshToken[]
+  passwordResetCodes PasswordResetCode[]
 
   @@map("profiles")
+}
+
+model PasswordResetCode {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz
+  attempts  Int       @default(0)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_codes")
 }
 
 model RefreshToken {

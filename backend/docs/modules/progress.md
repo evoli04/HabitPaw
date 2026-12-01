@@ -94,6 +94,6 @@ Decided with the product owner, encoded in `computeStreaks`:
 
 ## Known limitations
 
-- **Everything is UTC**, inherited from `habits`. A user in UTC+3 sees a day boundary at 03:00 local. `timeZone` is returned in the payload so the client can display it and so making it configurable later is not a breaking change.
+- **Timezone comes from `X-Timezone` per request** (validated IANA name via `UserTimezone`, falling back to `UTC`). `timeZone` in the payload echoes the resolved timezone used for `today`, `bornOn`, weekday filtering, and `points`.
 - **No caching.** Each request recomputes from the database. Fine at current scale (a year of completions for one user is small); revisit if the range ever grows to "all time".
 - **No tests yet.** `dayStats`, `statusOf`, `computeStreaks` and `pickBestDay` are pure functions and are the natural first unit tests — streak edge cases (skip days, unfinished today, habit created mid-range) are easy to get wrong on later edits.

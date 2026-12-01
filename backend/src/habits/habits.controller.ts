@@ -21,6 +21,7 @@ import { CreateHabitDto } from './dto/create-habit.dto';
 import { HabitStreakResponseDto } from './dto/habit-streak.dto';
 import { UpdateHabitDto } from './dto/update-habit.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { UserTimezone } from '../common/decorators/timezone.decorator';
 import type { AuthenticatedUser } from '../common/interfaces/authenticated-user.interface';
 
 @ApiTags('habits')
@@ -40,8 +41,11 @@ export class HabitsController {
   }
 
   @Get('today')
-  getToday(@CurrentUser() user: AuthenticatedUser) {
-    return this.habitsService.getTodayForUser(user.id);
+  getToday(
+    @CurrentUser() user: AuthenticatedUser,
+    @UserTimezone() timeZone: string,
+  ) {
+    return this.habitsService.getTodayForUser(user.id, timeZone);
   }
 
   @Get(':id')
@@ -65,8 +69,9 @@ export class HabitsController {
   getStreak(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @UserTimezone() timeZone: string,
   ): Promise<HabitStreakResponseDto> {
-    return this.habitsService.getStreak(user.id, id);
+    return this.habitsService.getStreak(user.id, id, timeZone);
   }
 
   @Patch(':id')
@@ -91,8 +96,9 @@ export class HabitsController {
   complete(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @UserTimezone() timeZone: string,
   ) {
-    return this.habitsService.complete(user.id, id);
+    return this.habitsService.complete(user.id, id, timeZone);
   }
 
   @Delete(':id/complete')
@@ -100,8 +106,9 @@ export class HabitsController {
   uncomplete(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @UserTimezone() timeZone: string,
   ) {
-    return this.habitsService.uncomplete(user.id, id);
+    return this.habitsService.uncomplete(user.id, id, timeZone);
   }
 
   @Post(':id/claim-reward')
@@ -117,7 +124,8 @@ export class HabitsController {
   claimReward(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @UserTimezone() timeZone: string,
   ): Promise<ClaimRewardResponseDto> {
-    return this.habitsService.claimReward(user.id, id);
+    return this.habitsService.claimReward(user.id, id, timeZone);
   }
 }

@@ -8,7 +8,7 @@ import {
   startOfUtcMonth,
   STREAK_LOOKBACK_DAYS,
   toIsoDate,
-  toUtcDateOnly,
+  toLocalDateOnly,
 } from '../habits/habit-schedule';
 import { ProgressRange } from './dto/progress-query.dto';
 import {
@@ -44,8 +44,9 @@ export class ProgressService {
   async getProgress(
     userId: string,
     range: ProgressRange,
+    timeZone = 'UTC',
   ): Promise<ProgressResponseDto> {
-    const today = toUtcDateOnly();
+    const today = toLocalDateOnly(new Date(), timeZone);
     const rangeStart =
       range === ProgressRange.month
         ? startOfUtcMonth(today)
@@ -79,7 +80,7 @@ export class ProgressService {
       id: habit.id,
       title: habit.title,
       frequency: habit.frequency,
-      bornOn: toUtcDateOnly(habit.createdAt),
+      bornOn: toLocalDateOnly(habit.createdAt, timeZone),
       completedOn: completedDays.get(habit.id) ?? new Set<string>(),
     }));
 
@@ -103,7 +104,7 @@ export class ProgressService {
       range,
       startDate: toIsoDate(rangeStart),
       endDate: toIsoDate(today),
-      timeZone: 'UTC',
+      timeZone,
       summary: {
         scheduled,
         completed,

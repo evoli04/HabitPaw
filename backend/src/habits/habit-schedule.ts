@@ -18,6 +18,16 @@ export const FREQUENCIES_BY_WEEKDAY: Record<number, HabitFrequency[]> = {
   6: [HabitFrequency.daily, HabitFrequency.weekends], // Saturday
 };
 
+const WEEKDAY_INDEX: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
 /**
  * How far back streaks are allowed to reach, in days including today.
  * Deliberately larger than any chart range: a 30-day streak must still be
@@ -27,9 +37,70 @@ export const FREQUENCIES_BY_WEEKDAY: Record<number, HabitFrequency[]> = {
  */
 export const STREAK_LOOKBACK_DAYS = 365;
 
-/** True when a habit with `frequency` is due on `day` (weekday read in UTC). */
+function formatDatePartsInTimeZone(
+  date: Date,
+  timeZone: string,
+): { year: number; month: number; day: number; weekday: number } {
+  let formatter: Intl.DateTimeFormat;
+  try {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+    });
+  } catch {
+    formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+    });
+  }
+
+  const parts = formatter.formatToParts(date);
+  let year = 0;
+  let month = 0;
+  let day = 0;
+  let weekday = 0;
+
+  for (const part of parts) {
+    if (part.type === 'year') year = Number(part.value);
+    else if (part.type === 'month') month = Number(part.value);
+    else if (part.type === 'day') day = Number(part.value);
+    else if (part.type === 'weekday') {
+      weekday = WEEKDAY_INDEX[part.value] ?? 0;
+    }
+  }
+
+  return { year, month, day, weekday };
+}
+
+/** True when a habit with `frequency` is due on `day` (calendar date at UTC midnight). */
 export function isScheduledOn(frequency: HabitFrequency, day: Date): boolean {
   return FREQUENCIES_BY_WEEKDAY[day.getUTCDay()].includes(frequency);
+}
+
+/**
+ * Local calendar day in `timeZone` expressed as UTC midnight — the canonical
+ * shape for comparing against a Prisma `@db.Date` column.
+ */
+export function toLocalDateOnly(
+  date: Date = new Date(),
+  timeZone = 'UTC',
+): Date {
+  const parts = formatDatePartsInTimeZone(date, timeZone);
+  return new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+}
+
+/** Local day of week (0 = Sunday .. 6 = Saturday) for `date` in `timeZone`. */
+export function getLocalWeekday(
+  date: Date = new Date(),
+  timeZone = 'UTC',
+): number {
+  return formatDatePartsInTimeZone(date, timeZone).weekday;
 }
 
 /**

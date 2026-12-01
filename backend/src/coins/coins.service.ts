@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { CoinTransactionType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { toIsoDate, toUtcDateOnly } from '../habits/habit-schedule';
+import { toIsoDate, toLocalDateOnly } from '../habits/habit-schedule';
 import { HABIT_REWARD, RECENT_TRANSACTION_LIMIT } from './coins.constants';
 import { ClaimRewardResponseDto } from './dto/claim-reward.dto';
 import { WalletDto } from './dto/wallet.dto';
@@ -70,8 +70,9 @@ export class CoinsService {
   async awardHabitReward(
     userId: string,
     habitId: string,
+    timeZone = 'UTC',
   ): Promise<ClaimRewardResponseDto> {
-    const rewardDate = toUtcDateOnly();
+    const rewardDate = toLocalDateOnly(new Date(), timeZone);
 
     try {
       // Array-form `$transaction`: still one atomic unit, but sent as a single

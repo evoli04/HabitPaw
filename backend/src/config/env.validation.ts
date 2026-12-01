@@ -22,6 +22,16 @@ export const envValidationSchema = Joi.object({
       then: Joi.valid(false),
     }),
   CORS_ORIGINS: Joi.string().allow('').optional(),
+  SMTP_HOST: Joi.string().allow('').optional(),
+  SMTP_PORT: Joi.number().integer().min(1).max(65535).default(587),
+  SMTP_SECURE: Joi.bool().default(false),
+  SMTP_USER: Joi.string().allow('').optional(),
+  SMTP_PASS: Joi.string().allow('').optional(),
+  MAIL_FROM: Joi.string().when('SMTP_HOST', {
+    is: Joi.string().min(1).required(),
+    then: Joi.string().min(1).required(),
+    otherwise: Joi.string().allow('').optional(),
+  }),
   SWAGGER_ENABLED: Joi.bool().default(false),
   PERF_LOG: Joi.bool().default(false),
 });

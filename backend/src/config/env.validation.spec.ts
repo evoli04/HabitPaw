@@ -72,4 +72,23 @@ describe('envValidationSchema', () => {
       }).error,
     ).toBeUndefined();
   });
+
+  it('requires MAIL_FROM when SMTP_HOST is set and defaults SMTP_PORT/SMTP_SECURE', () => {
+    const missingFrom = envValidationSchema.validate({
+      ...BASE_ENV,
+      SMTP_HOST: 'smtp.example.com',
+    });
+    expect(missingFrom.error).toBeDefined();
+
+    const validSmtp = envValidationSchema.validate({
+      ...BASE_ENV,
+      SMTP_HOST: 'smtp.example.com',
+      MAIL_FROM: 'HabitPaw <no-reply@example.com>',
+    }) as { error?: Error; value: Record<string, unknown> };
+    expect(validSmtp.error).toBeUndefined();
+    expect(validSmtp.value).toMatchObject({
+      SMTP_PORT: 587,
+      SMTP_SECURE: false,
+    });
+  });
 });
