@@ -1,20 +1,23 @@
-import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import AppButton from '../../components/common/AppButton';
-import AppBackground from '../../components/common/AppBackground';
-import CatCharacter from '../../components/cat/CatCharacter';
-import { useAuth } from '../../hooks/useAuth';
-import { useAppTheme } from '../../hooks/useAppTheme';
-import { createStyles } from './ProfileScreen.styles';
-import { useAppDialog } from '../../contexts/DialogContext';
-import { getProfile } from '../../services/profileService';
-import { getDisplayName } from '../../utils/displayName';
+import { useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
+import { useQuery } from '@tanstack/react-query';
+import Constants from 'expo-constants';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import CatCharacter from '../../components/cat/CatCharacter';
 import CoinIcon from '../../components/coins/CoinIcon';
+import AppBackground from '../../components/common/AppBackground';
+import AppButton from '../../components/common/AppButton';
+import { PRIVACY_URL, TERMS_URL, openExternalUrl } from '../../constants/legal';
 import { ROUTES } from '../../constants/routes';
 import { useCoins } from '../../contexts/CoinContext';
+import { useAppDialog } from '../../contexts/DialogContext';
+import { useAppTheme } from '../../hooks/useAppTheme';
+import { useAuth } from '../../hooks/useAuth';
+import { getProfile } from '../../services/profileService';
+import { layout, spacing } from '../../theme/spacing';
+import { getDisplayName } from '../../utils/displayName';
+import { createStyles } from './ProfileScreen.styles';
 
 const THEME_OPTIONS = [
   { value: 'system', label: 'Sistem' },
@@ -22,12 +25,31 @@ const THEME_OPTIONS = [
   { value: 'dark', label: 'Koyu' },
 ];
 
+const ACCOUNT_ITEMS = [
+  { route: ROUTES.EDIT_PROFILE, label: 'Profili düzenle', icon: 'person-outline' },
+  { route: ROUTES.CHANGE_PASSWORD, label: 'Şifre değiştir', icon: 'lock-closed-outline' },
+  { route: ROUTES.EXPORT_DATA, label: 'Verilerimi indir', icon: 'download-outline' },
+  { route: ROUTES.DELETE_ACCOUNT, label: 'Hesabı sil', icon: 'trash-outline', danger: true },
+];
+
+const LEGAL_ITEMS = [
+  { url: PRIVACY_URL, label: 'Gizlilik Politikası', icon: 'shield-checkmark-outline' },
+  { url: TERMS_URL, label: 'Kullanım Koşulları', icon: 'document-text-outline' },
+];
+
 export default function ProfileScreen({ navigation }) {
   const { showDialog } = useAppDialog();
   const { user, signOut } = useAuth();
   const { colors, preference, setThemePreference } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const tabOffset = Math.max(insets.bottom, 14);
+  const scrollBottomPadding = Math.max(
+    layout.tabBarHeight + tabOffset + spacing.lg,
+    tabOffset + 172,
+  );
   const [loading, setLoading] = useState(false);
+  const logoutRef = useRef(false);
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
   const profile = profileQuery.data ?? user;
   const displayName = getDisplayName(user, profileQuery.data);
@@ -40,104 +62,173 @@ export default function ProfileScreen({ navigation }) {
       }).format(new Date(profile.createdAt))
     : null;
   const { balance } = useCoins();
+  const appVersion = Constants.expoConfig?.version ?? '1.0.0';
 
-  const logout = async () => {
+  const performLogout = async () => {
+    if (logoutRef.current) return;
+    logoutRef.current = true;
     setLoading(true);
     try {
       await signOut();
     } catch (error) {
       showDialog({ title: 'Çıkış yapılamadı', message: error.message, tone: 'danger' });
     } finally {
+      logoutRef.current = false;
       setLoading(false);
     }
   };
 
+  const confirmLogout = () => {
+    if (logoutRef.current || loading) return;
+    showDialog({
+      title: 'Çıkış yapılsın mı?',
+      message: 'Oturumun bu cihazdan kapatılacak ve zamanlanmış hatırlatmalar durdurulacak.',
+      actions: [
+        { text: 'Vazgeç', style: 'cancel' },
+        { text: 'Çıkış yap', style: 'destructive', onPress: performLogout },
+      ],
+    });
+  };
+
+  const handleOpenLegal = (url) => {
+    openExternalUrl(url, (message) =>
+      showDialog({ title: 'Bağlantı açılamadı', message, tone: 'danger' }),
+    );
+  };
+
   return (
     <AppBackground>
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <CatCharacter mood="happy" size="small" />
-          <Text style={styles.name}>{displayName}</Text>
-          <Text style={styles.email}>{displayEmail}</Text>
-        </View>
-        <View style={styles.info}>
-          <Text style={styles.infoTitle}>Profil bilgileri</Text>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Ad soyad</Text>
-            <Text style={styles.infoValue}>{displayName}</Text>
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
+        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}>
+          <View style={styles.hero}>
+            <CatCharacter mood="happy" size="small" />
+            <Text style={styles.name}>{displayName}</Text>
+            <Text style={styles.email}>{displayEmail}</Text>
           </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>E-posta</Text>
-            <Text style={styles.infoValue}>{displayEmail}</Text>
-          </View>
-          {joinedAt ? (
+          <View style={styles.info}>
+            <Text style={styles.infoTitle}>Profil bilgileri</Text>
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Katılım tarihi</Text>
-              <Text style={styles.infoValue}>{joinedAt}</Text>
+              <Text style={styles.infoLabel}>Ad soyad</Text>
+              <Text style={styles.infoValue}>{displayName}</Text>
             </View>
-          ) : null}
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Paw mağazasını aç"
-          onPress={() => navigation.navigate(ROUTES.SHOP)}
-          style={({ pressed }) => [styles.shopCard, pressed && { opacity: 0.78 }]}
-        >
-          <View style={styles.shopIcon}><Ionicons name="shirt-outline" size={28} color={colors.primary} /></View>
-          <View style={styles.shopCopy}>
-            <Text style={styles.shopTitle}>Paw Mağazası</Text>
-            <Text style={styles.shopText}>Coinlerinle kedine aksesuar al.</Text>
+            <View style={styles.infoRow}>
+              <Text style={styles.infoLabel}>E-posta</Text>
+              <Text style={styles.infoValue}>{displayEmail}</Text>
+            </View>
+            {joinedAt ? (
+              <View style={styles.infoRow}>
+                <Text style={styles.infoLabel}>Katılım tarihi</Text>
+                <Text style={styles.infoValue}>{joinedAt}</Text>
+              </View>
+            ) : null}
           </View>
-          <View style={styles.shopBalance}><CoinIcon size={24} /><Text style={styles.shopBalanceText}>{balance}</Text></View>
-          <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Yapay Zeka Ayarlarını aç"
-          onPress={() => navigation.navigate(ROUTES.AI_SETTINGS)}
-          style={({ pressed }) => [styles.aiCard, pressed && { opacity: 0.78 }]}
-        >
-          <View style={styles.shopIcon}><Ionicons name="sparkles-outline" size={26} color={colors.primary} /></View>
-          <View style={styles.shopCopy}>
-            <Text style={styles.shopTitle}>Yapay Zeka Ayarları</Text>
-            <Text style={styles.shopText}>Sağlayıcı, model ve API anahtarını yönet.</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Paw mağazasını aç"
+            onPress={() => navigation.navigate(ROUTES.SHOP)}
+            style={({ pressed }) => [styles.shopCard, pressed && { opacity: 0.78 }]}
+          >
+            <View style={styles.shopIcon}><Ionicons name="shirt-outline" size={28} color={colors.primary} /></View>
+            <View style={styles.shopCopy}>
+              <Text style={styles.shopTitle}>Paw Mağazası</Text>
+              <Text style={styles.shopText}>Coinlerinle kedine aksesuar al.</Text>
+            </View>
+            <View style={styles.shopBalance}><CoinIcon size={24} /><Text style={styles.shopBalanceText}>{balance}</Text></View>
+            <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Yapay Zeka Ayarlarını aç"
+            onPress={() => navigation.navigate(ROUTES.AI_SETTINGS)}
+            style={({ pressed }) => [styles.aiCard, pressed && { opacity: 0.78 }]}
+          >
+            <View style={styles.shopIcon}><Ionicons name="sparkles-outline" size={26} color={colors.primary} /></View>
+            <View style={styles.shopCopy}>
+              <Text style={styles.shopTitle}>Yapay Zeka Ayarları</Text>
+              <Text style={styles.shopText}>Sağlayıcı, model ve API anahtarını yönet.</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
+          </Pressable>
+          <View style={styles.info}>
+            <Text style={styles.infoTitle}>Tema</Text>
+            <Text style={styles.infoText}>Uygulamanın görünümünü seç.</Text>
+            <View accessibilityRole="radiogroup" style={styles.themeOptions}>
+              {THEME_OPTIONS.map((option) => {
+                const selected = preference === option.value;
+                return (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${option.label} tema`}
+                    accessibilityState={{ selected, checked: selected }}
+                    onPress={() => setThemePreference(option.value)}
+                    style={({ pressed }) => [
+                      styles.themeOption,
+                      selected && styles.themeOptionSelected,
+                      pressed && { opacity: 0.78 },
+                    ]}
+                  >
+                    <View style={[styles.radio, selected && styles.radioSelected]}>
+                      {selected ? <View style={styles.radioDot} /> : null}
+                    </View>
+                    <Text style={[styles.themeOptionText, selected && styles.themeOptionTextSelected]}>
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-          <Ionicons name="chevron-forward" size={22} color={colors.textSecondary} />
-        </Pressable>
-        <View style={styles.info}>
-          <Text style={styles.infoTitle}>Tema</Text>
-          <Text style={styles.infoText}>Uygulamanın görünümünü seç.</Text>
-          <View accessibilityRole="radiogroup" style={styles.themeOptions}>
-            {THEME_OPTIONS.map((option) => {
-              const selected = preference === option.value;
-              return (
+          <View style={styles.menuCard}>
+            <Text style={styles.menuHeader}>Hesap</Text>
+            {ACCOUNT_ITEMS.map((item, index) => (
+              <View key={item.route}>
+                {index > 0 ? <View style={styles.menuDivider} /> : null}
                 <Pressable
-                  key={option.value}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`${option.label} tema`}
-                  accessibilityState={{ selected, checked: selected }}
-                  onPress={() => setThemePreference(option.value)}
-                  style={({ pressed }) => [
-                    styles.themeOption,
-                    selected && styles.themeOptionSelected,
-                    pressed && { opacity: 0.78 },
-                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={item.label}
+                  onPress={() => navigation.navigate(item.route)}
+                  style={({ pressed }) => [styles.menuRow, pressed && { opacity: 0.7 }]}
                 >
-                  <View style={[styles.radio, selected && styles.radioSelected]}>
-                    {selected ? <View style={styles.radioDot} /> : null}
+                  <View style={[styles.menuIcon, item.danger && styles.menuIconDanger]}>
+                    <Ionicons
+                      name={item.icon}
+                      size={20}
+                      color={item.danger ? colors.danger : colors.primary}
+                    />
                   </View>
-                  <Text style={[styles.themeOptionText, selected && styles.themeOptionTextSelected]}>
-                    {option.label}
+                  <Text style={[styles.menuLabel, item.danger && styles.menuLabelDanger]}>
+                    {item.label}
                   </Text>
+                  <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
                 </Pressable>
-              );
-            })}
+              </View>
+            ))}
           </View>
-        </View>
-        <AppButton title="Çıkış yap" variant="danger" loading={loading} onPress={logout} />
-      </ScrollView>
-    </SafeAreaView>
+          <View style={styles.menuCard}>
+            <Text style={styles.menuHeader}>Yasal</Text>
+            {LEGAL_ITEMS.map((item, index) => (
+              <View key={item.url}>
+                {index > 0 ? <View style={styles.menuDivider} /> : null}
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={item.label}
+                  onPress={() => handleOpenLegal(item.url)}
+                  style={({ pressed }) => [styles.menuRow, pressed && { opacity: 0.7 }]}
+                >
+                  <View style={styles.menuIcon}>
+                    <Ionicons name={item.icon} size={20} color={colors.primary} />
+                  </View>
+                  <Text style={styles.menuLabel}>{item.label}</Text>
+                  <Ionicons name="open-outline" size={18} color={colors.textSecondary} />
+                </Pressable>
+              </View>
+            ))}
+          </View>
+          <AppButton title="Çıkış yap" variant="danger" loading={loading} disabled={loading} onPress={confirmLogout} />
+          <Text style={styles.versionText}>HabitPaw Sürüm {appVersion}</Text>
+        </ScrollView>
+      </SafeAreaView>
     </AppBackground>
   );
 }

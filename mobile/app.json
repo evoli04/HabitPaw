@@ -7,13 +7,17 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "app.habitpaw",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "app.habitpaw",
+      "versionCode": 1,
       "softwareKeyboardLayoutMode": "resize",
-      "permissions": [
-        "SCHEDULE_EXACT_ALARM"
-      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -27,8 +31,22 @@
     "plugins": [
       "expo-font",
       [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F7F6FC",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0F1120"
+          }
+        }
+      ],
+      [
         "expo-notifications",
         {
+          "icon": "./assets/android-icon-monochrome.png",
           "color": "#6C5CE7",
           "defaultChannel": "habit-reminders"
         }

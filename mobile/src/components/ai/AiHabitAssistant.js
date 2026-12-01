@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -52,7 +53,19 @@ export default function AiHabitAssistant() {
   const [error, setError] = useState('');
   const [needsConfig, setNeedsConfig] = useState(false);
   const [success, setSuccess] = useState('');
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const dragY = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, () => setKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setKeyboardVisible(false));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const openAiSettings = () => {
     dragY.setValue(0);
@@ -69,29 +82,34 @@ export default function AiHabitAssistant() {
     }
   };
 
-  const dragResponder = PanResponder.create({
-    onStartShouldSetPanResponder: () => true,
-    onStartShouldSetPanResponderCapture: () => true,
-    onMoveShouldSetPanResponder: (_event, gesture) =>
-      gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-    onMoveShouldSetPanResponderCapture: (_event, gesture) =>
-      gesture.dy > 4 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderMove: (_event, gesture) => dragY.setValue(Math.max(0, gesture.dy)),
-    onPanResponderRelease: (_event, gesture) => {
-      if (gesture.dy > 45 || gesture.vy > 0.55) {
-        close();
-        return;
-      }
-      Animated.spring(dragY, {
-        toValue: 0,
-        useNativeDriver: false,
-        tension: 70,
-        friction: 10,
-      }).start();
-    },
-    onPanResponderTerminate: () => dragY.setValue(0),
-  });
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  const dragResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
+      onMoveShouldSetPanResponder: (_event, gesture) =>
+        gesture.dy > 8 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onMoveShouldSetPanResponderCapture: (_event, gesture) =>
+        gesture.dy > 4 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderMove: (_event, gesture) => dragY.setValue(Math.max(0, gesture.dy)),
+      onPanResponderRelease: (_event, gesture) => {
+        if (gesture.dy > 45 || gesture.vy > 0.55) {
+          closeRef.current();
+          return;
+        }
+        Animated.spring(dragY, {
+          toValue: 0,
+          useNativeDriver: true,
+          tension: 70,
+          friction: 10,
+        }).start();
+      },
+      onPanResponderTerminate: () => dragY.setValue(0),
+    }),
+  ).current;
 
   const generate = async () => {
     const trimmedGoal = goal.trim();
@@ -111,7 +129,7 @@ export default function AiHabitAssistant() {
         level: 'beginner',
       });
       setResult(response);
-      setSelected(response.suggestions?.map((_, index) => index) ?? []);
+      setSelected(Array.isArray(response?.suggestions) ? response.suggestions.map((_, index) => index) : []);
     } catch (requestError) {
       setError(requestError.message);
       setNeedsConfig(
@@ -136,13 +154,28 @@ export default function AiHabitAssistant() {
     setAccepting(true);
     setError('');
     try {
-      const created = await acceptHabitSuggestions(result.recommendationId, selected);
-      await Promise.all(created.map((habit) => syncHabitReminder(habit).catch(() => false)));
+      const createdRaw = await acceptHabitSuggestions(result.recommendationId, selected);
+      const created = Array.isArray(createdRaw) ? createdRaw : [];
+      let reminderDenied = false;
+      await Promise.all(
+        created.map((habit) =>
+          syncHabitReminder(habit).catch(() => {
+            reminderDenied = true;
+            return false;
+          }),
+        ),
+      );
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['habits'] }),
         queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
+        queryClient.invalidateQueries({ queryKey: ['progress'] }),
       ]);
-      setSuccess(`${created.length} alışkanlık listene eklendi.`);
+      const baseMessage = `${created.length} alışkanlık listene eklendi.`;
+      setSuccess(
+        reminderDenied
+          ? `${baseMessage} (Bildirim izni verilmediği için hatırlatma ayarlanamadı.)`
+          : baseMessage,
+      );
       setResult(null);
       setSelected([]);
       setGoal('');
@@ -153,22 +186,28 @@ export default function AiHabitAssistant() {
     }
   };
 
+  const suggestions = Array.isArray(result?.suggestions) ? result.suggestions : [];
+
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Paw AI alışkanlık asistanını aç"
-        onPress={() => setVisible(true)}
-        style={({ pressed }) => [
-          styles.bubble,
-          { bottom: Math.max(insets.bottom, 14) + 88 },
-          pressed && styles.pressed,
-        ]}
-      >
-        <View style={styles.sparkle}><Text style={styles.sparkleText}>✦</Text></View>
-        <Ionicons name="sparkles" size={25} color={colors.white} />
-        <Text style={styles.bubbleLabel}>Paw AI</Text>
-      </Pressable>
+      {!keyboardVisible ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Paw AI alışkanlık asistanını aç"
+          onPress={() => setVisible(true)}
+          style={({ pressed }) => [
+            styles.bubble,
+            { bottom: Math.max(insets.bottom, 14) + 88 },
+            pressed && styles.pressed,
+          ]}
+        >
+          <View pointerEvents="none" style={styles.sparkle}>
+            <Text selectable={false} style={styles.sparkleText}>✦</Text>
+          </View>
+          <Ionicons name="sparkles" size={25} color={colors.white} />
+          <Text selectable={false} style={styles.bubbleLabel}>Paw AI</Text>
+        </Pressable>
+      ) : null}
 
       <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
         <KeyboardAvoidingView
@@ -240,8 +279,16 @@ export default function AiHabitAssistant() {
                       </Pressable>
                     ))}
                   </View>
-                  {success ? <Text style={styles.success}>{success}</Text> : null}
-                  {error ? <Text style={styles.error}>{error}</Text> : null}
+                  {success ? (
+                    <Text accessibilityRole="alert" style={styles.success}>
+                      {success}
+                    </Text>
+                  ) : null}
+                  {error ? (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {error}
+                    </Text>
+                  ) : null}
                   {needsConfig ? (
                     <Pressable
                       accessibilityRole="button"
@@ -282,7 +329,7 @@ export default function AiHabitAssistant() {
                       <Text style={styles.newSearch}>Yeniden sor</Text>
                     </Pressable>
                   </View>
-                  {result.suggestions.map((suggestion, index) => {
+                  {suggestions.map((suggestion, index) => {
                     const isSelected = selected.includes(index);
                     return (
                       <Pressable
@@ -301,7 +348,11 @@ export default function AiHabitAssistant() {
                       </Pressable>
                     );
                   })}
-                  {error ? <Text style={styles.error}>{error}</Text> : null}
+                  {error ? (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {error}
+                    </Text>
+                  ) : null}
                   <Pressable
                     disabled={accepting || selected.length === 0}
                     onPress={accept}

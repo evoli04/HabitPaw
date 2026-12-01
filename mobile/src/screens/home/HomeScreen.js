@@ -2,55 +2,59 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import AppButton from '../../components/common/AppButton';
 import AppBackground from '../../components/common/AppBackground';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
 import LoadingScreen from '../../components/common/LoadingScreen';
 import CatCharacter from '../../components/cat/CatCharacter';
 import CatMoodMessage from '../../components/cat/CatMoodMessage';
-import CelebrationPopup from '../../components/cat/CelebrationPopup';
+import CelebrationPopup from '../../components/celebration/CelebrationPopup';
 import DailyProgressCard from '../../components/habits/DailyProgressCard';
+import HabitActionButton from '../../components/habits/HabitActionButton';
 import HabitCard from '../../components/habits/HabitCard';
+import { getTabOffset, getTabScrollBottomPadding } from '../../components/habits/tabLayout';
 import { ROUTES } from '../../constants/routes';
 import { useAuth } from '../../hooks/useAuth';
-import { completeHabit, getTodayHabits, uncompleteHabit } from '../../services/habitService';
+import { useAppDialog } from '../../contexts/DialogContext';
+import { completeHabit, getHabits, getTodayHabits, uncompleteHabit } from '../../services/habitService';
 import { getCatMood } from '../../utils/catMood';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { getProfile } from '../../services/profileService';
-import { syncHabitReminder } from '../../services/notificationService';
+import { syncAllHabitReminders } from '../../services/notificationService';
 import { getDisplayName } from '../../utils/displayName';
 import { useCoins } from '../../contexts/CoinContext';
-import { layout, spacing } from '../../theme/spacing';
 import { createStyles } from './HomeScreen.styles';
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
   const { colors } = useAppTheme();
+  const { showDialog } = useAppDialog();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const compact = width < 360 || height < 700;
   const styles = useMemo(() => createStyles(colors, compact), [colors, compact]);
-  const tabOffset = Math.max(insets.bottom, 14);
-  const scrollBottomPadding = layout.tabBarHeight + tabOffset + spacing.lg;
+  const tabOffset = getTabOffset(insets.bottom);
+  const scrollBottomPadding = getTabScrollBottomPadding();
   const queryClient = useQueryClient();
   const [activeId, setActiveId] = useState(null);
   const [celebration, setCelebration] = useState(null);
   const closeCelebration = useCallback(() => setCelebration(null), []);
   const [claimingReward, setClaimingReward] = useState(false);
-  const { canClaim, claimReward } = useCoins();
+  const { canClaim, claimReward, habitReward, refetch: refetchCoins } = useCoins();
   const todayQuery = useQuery({ queryKey: ['habits', 'today'], queryFn: getTodayHabits });
+  const allHabitsQuery = useQuery({ queryKey: ['habits'], queryFn: getHabits });
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
   const mutation = useMutation({
     mutationFn: ({ id, completed }) => (completed ? uncompleteHabit(id) : completeHabit(id)),
     onSettled: () => setActiveId(null),
     onSuccess: async (_response, variables) => {
       if (!variables.completed && canClaim(variables.id)) {
-        setCelebration({ id: variables.id, title: variables.title });
+        setCelebration({ id: variables.id, title: variables.title, result: null });
       }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
         queryClient.invalidateQueries({ queryKey: ['habits'] }),
+        queryClient.invalidateQueries({ queryKey: ['progress'] }),
       ]);
     },
   });
@@ -58,9 +62,10 @@ export default function HomeScreen({ navigation }) {
   const habits = todayQuery.data ?? [];
 
   useEffect(() => {
-    if (!todayQuery.data) return;
-    Promise.all(todayQuery.data.map((habit) => syncHabitReminder(habit).catch(() => false)));
-  }, [todayQuery.data]);
+    if (!allHabitsQuery.data) return;
+    syncAllHabitReminders(allHabitsQuery.data).catch(() => undefined);
+  }, [allHabitsQuery.data]);
+
   const completed = habits.filter((habit) => habit.completedToday).length;
   const mood = getCatMood(completed, habits.length);
   const displayName = getDisplayName(user, profileQuery.data);
@@ -75,12 +80,25 @@ export default function HomeScreen({ navigation }) {
     mutation.mutate({ id: habit.id, completed: habit.completedToday, title: habit.title });
   };
 
+  const handleRefresh = useCallback(() => {
+    todayQuery.refetch().catch(() => undefined);
+    allHabitsQuery.refetch().catch(() => undefined);
+    refetchCoins().catch(() => undefined);
+  }, [allHabitsQuery, refetchCoins, todayQuery]);
+
   const collectReward = async () => {
-    if (!celebration) return;
+    if (!celebration || claimingReward) return;
     setClaimingReward(true);
     try {
-      await claimReward(celebration.id);
+      const result = await claimReward(celebration.id);
+      setCelebration((current) => (current ? { ...current, result } : null));
+    } catch (error) {
       closeCelebration();
+      showDialog({
+        title: 'Ödül alınamadı',
+        message: error.message,
+        tone: 'danger',
+      });
     } finally {
       setClaimingReward(false);
     }
@@ -93,25 +111,27 @@ export default function HomeScreen({ navigation }) {
       <CelebrationPopup
         visible={Boolean(celebration)}
         habitTitle={celebration?.title}
+        rewardAmount={habitReward}
+        claimedResult={celebration?.result ?? null}
         claiming={claimingReward}
         onClaim={collectReward}
         onClose={closeCelebration}
       />
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <SafeAreaView style={[styles.safeArea, { paddingBottom: tabOffset }]} edges={['top']}>
         <ScrollView
           contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={todayQuery.isRefetching}
-              onRefresh={todayQuery.refetch}
+              onRefresh={handleRefresh}
               tintColor={colors.primary}
               colors={[colors.primary]}
               progressBackgroundColor={colors.surface}
             />
           }
         >
-          <View>
+          <View style={styles.header}>
             <Text style={styles.greeting}>Merhaba {displayName} 👋</Text>
             <Text style={styles.date}>{date}</Text>
           </View>
@@ -120,7 +140,11 @@ export default function HomeScreen({ navigation }) {
             <CatMoodMessage mood={mood} />
           </View>
           <DailyProgressCard completed={completed} total={habits.length} />
-          {mutation.error ? <Text style={styles.error}>{mutation.error.message}</Text> : null}
+          {mutation.error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {mutation.error.message}
+            </Text>
+          ) : null}
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Bugünün alışkanlıkları</Text>
           </View>
@@ -130,8 +154,6 @@ export default function HomeScreen({ navigation }) {
             <EmptyState
               title="İlk alışkanlığını ekleyelim"
               message="Paw, seninle birlikte yeni bir rutin oluşturmaya hazır."
-              actionTitle="Alışkanlık ekle"
-              onAction={() => navigation.navigate(ROUTES.ADD_HABIT)}
             />
           ) : (
             <View style={styles.list}>
@@ -146,7 +168,7 @@ export default function HomeScreen({ navigation }) {
               ))}
             </View>
           )}
-          <AppButton
+          <HabitActionButton
             title="Yeni alışkanlık ekle"
             icon="add"
             onPress={() => navigation.navigate(ROUTES.ADD_HABIT)}

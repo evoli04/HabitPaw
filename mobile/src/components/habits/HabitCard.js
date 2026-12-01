@@ -1,6 +1,6 @@
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, Animated, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Animated, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { getFrequencyLabel } from '../../constants/habits';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { formatReminderTime } from '../../utils/timeUtils';
@@ -12,9 +12,33 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
   const { width } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors, width < 360), [colors, width]);
   const checkScale = useRef(new Animated.Value(1)).current;
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const isInactive = habit.isActive === false;
+  const streakCount =
+    typeof habit.currentStreak === 'number'
+      ? habit.currentStreak
+      : typeof habit.streak === 'number'
+        ? habit.streak
+        : null;
 
   useEffect(() => {
-    if (!habit.completedToday) {
+    let mounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (mounted) setReduceMotion(Boolean(enabled));
+      })
+      .catch(() => undefined);
+    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
+      setReduceMotion(Boolean(enabled));
+    });
+    return () => {
+      mounted = false;
+      subscription?.remove?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!habit.completedToday || reduceMotion) {
       checkScale.setValue(1);
       return undefined;
     }
@@ -36,10 +60,10 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
     ]);
     animation.start();
     return () => animation.stop();
-  }, [checkScale, habit.completedToday]);
+  }, [checkScale, habit.completedToday, reduceMotion]);
 
   return (
-    <View style={styles.animatedCard}>
+    <View style={[styles.animatedCard, isInactive && styles.inactiveCard]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${habit.title} alışkanlığı`}
@@ -68,8 +92,12 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
             </Pressable>
           </Animated.View>
         ) : (
-          <View style={styles.icon}>
-            <Ionicons name="paw-outline" size={24} color={colors.primary} />
+          <View style={[styles.icon, isInactive && styles.iconInactive]}>
+            <Ionicons
+              name={isInactive ? 'pause-circle-outline' : 'paw-outline'}
+              size={24}
+              color={isInactive ? colors.textSecondary : colors.primary}
+            />
           </View>
         )}
         <View style={styles.content}>
@@ -81,10 +109,11 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
               {habit.description}
             </Text>
           ) : null}
-          <Text style={styles.meta}>
+          <Text style={[styles.meta, isInactive && styles.metaInactive]}>
             {getFrequencyLabel(habit.frequency)}
             {time ? ` • ${time}` : ''}
-            {habit.isActive === false ? ' • Pasif' : ''}
+            {streakCount !== null && streakCount > 0 ? ` • 🔥 ${streakCount} gün` : ''}
+            {isInactive ? ' • Pasif' : ''}
           </Text>
         </View>
         {onPress ? <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} /> : null}

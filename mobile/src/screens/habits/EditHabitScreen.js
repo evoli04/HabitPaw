@@ -35,6 +35,7 @@ export default function EditHabitScreen({ route, navigation }) {
       hideSubscription.remove();
     };
   }, []);
+
   const query = useQuery({ queryKey: ['habits', id], queryFn: () => getHabitById(id) });
   const mutation = useMutation({
     mutationFn: (payload) => updateHabit(id, payload),
@@ -43,11 +44,21 @@ export default function EditHabitScreen({ route, navigation }) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['habits'] }),
         queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
+        queryClient.invalidateQueries({ queryKey: ['progress'] }),
       ]);
-      await syncHabitReminder(habit).catch((reason) => setError(reason.message));
-      showDialog({ title: 'Güncellendi', message: 'Alışkanlığındaki değişiklikler kaydedildi.', actions: [
-        { text: 'Tamam', onPress: navigation.goBack },
-      ] });
+      let reminderWarning = '';
+      try {
+        await syncHabitReminder(habit);
+      } catch (reason) {
+        reminderWarning = reason?.message ?? 'Bildirim hatırlatması güncellenemedi.';
+      }
+      showDialog({
+        title: 'Güncellendi',
+        message: reminderWarning
+          ? `Alışkanlığındaki değişiklikler kaydedildi.\n\nNot: ${reminderWarning}`
+          : 'Alışkanlığındaki değişiklikler kaydedildi.',
+        actions: [{ text: 'Tamam', onPress: navigation.goBack }],
+      });
     },
     onError: (reason) => setError(reason.message),
   });
@@ -55,57 +66,52 @@ export default function EditHabitScreen({ route, navigation }) {
   if (query.isLoading) return <LoadingScreen message="Alışkanlık hazırlanıyor…" />;
   if (query.isError) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <ErrorState message={query.error.message} onRetry={query.refetch} />
-      </SafeAreaView>
+      <AppBackground>
+        <SafeAreaView style={styles.safeArea}>
+          <ErrorState message={query.error.message} onRetry={query.refetch} />
+        </SafeAreaView>
+      </AppBackground>
     );
   }
 
   const reminder = formatReminderTime(query.data.reminderTime);
-  const submit = (payload, restoredReminder) => {
+  const submit = (payload) => {
     setError('');
-    if (restoredReminder) {
-      showDialog({
-        title: 'Hatırlatma korunacak',
-        message: 'Backend mevcut hatırlatmayı kaldırmayı desteklemiyor. Kayıtlı saat değiştirilmeden bırakılacak.',
-        actions: [{ text: 'Anladım', onPress: () => mutation.mutate(payload) }],
-      });
-      return;
-    }
     mutation.mutate(payload);
   };
 
   return (
     <AppBackground>
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={80}
-      >
-      <ScrollView
-        ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={[styles.content, { paddingBottom: Math.max(keyboardHeight, 80) + 80 }]}
-      >
-        <Text style={styles.description}>Yalnızca değiştirmek istediğin bilgileri düzenle.</Text>
-        <HabitForm
-          defaultValues={{ ...query.data, reminderTime: reminder }}
-          existingReminder={reminder}
-          submitTitle="Değişiklikleri kaydet"
-          loading={mutation.isPending}
-          serverError={error}
-          onSubmit={submit}
-          onReminderFocus={() => {
-            reminderFocused.current = true;
-            scrollRef.current?.scrollToEnd({ animated: true });
-          }}
-          onReminderBlur={() => { reminderFocused.current = false; }}
-        />
-      </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={80}
+        >
+          <ScrollView
+            ref={scrollRef}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={[styles.content, { paddingBottom: Math.max(keyboardHeight, 80) + 80 }]}
+          >
+            <Text style={styles.description}>Yalnızca değiştirmek istediğin bilgileri düzenle.</Text>
+            <HabitForm
+              defaultValues={{ ...query.data, reminderTime: reminder }}
+              existingReminder={reminder}
+              isEditing
+              submitTitle="Değişiklikleri kaydet"
+              loading={mutation.isPending}
+              serverError={error}
+              onSubmit={submit}
+              onReminderFocus={() => {
+                reminderFocused.current = true;
+                scrollRef.current?.scrollToEnd({ animated: true });
+              }}
+              onReminderBlur={() => { reminderFocused.current = false; }}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </AppBackground>
   );
 }

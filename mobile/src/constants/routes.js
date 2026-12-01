@@ -1,7 +1,10 @@
 export const ROUTES = {
+  ONBOARDING: 'Onboarding',
   WELCOME: 'Welcome',
   LOGIN: 'Login',
   REGISTER: 'Register',
+  FORGOT_PASSWORD: 'ForgotPassword',
+  RESET_PASSWORD: 'ResetPassword',
   MAIN_TABS: 'MainTabs',
   HOME: 'Home',
   HABITS: 'Habits',
@@ -12,4 +15,8 @@ export const ROUTES = {
   EDIT_HABIT: 'EditHabit',
   SHOP: 'Shop',
   AI_SETTINGS: 'AiSettings',
+  EDIT_PROFILE: 'EditProfile',
+  CHANGE_PASSWORD: 'ChangePassword',
+  DELETE_ACCOUNT: 'DeleteAccount',
+  EXPORT_DATA: 'ExportData',
 };

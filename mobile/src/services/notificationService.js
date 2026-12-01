@@ -4,7 +4,8 @@ import { Platform } from 'react-native';
 import { formatReminderTime } from '../utils/timeUtils';
 
 const CHANNEL_ID = 'habit-reminders';
-const storageKey = (habitId) => `habitpaw_notification_${habitId}`;
+const NOTIFICATION_KEY_PREFIX = 'habitpaw_notification_';
+const storageKey = (habitId) => `${NOTIFICATION_KEY_PREFIX}${habitId}`;
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 let handlerConfigured = false;
 
@@ -43,22 +44,43 @@ async function ensurePermission() {
 }
 
 export async function cancelHabitReminder(habitId) {
+  const key = storageKey(habitId);
+  const stored = await AsyncStorage.getItem(key).catch(() => null);
+  const Notifications = getNotifications();
+  if (stored) {
+    if (Notifications) {
+      let notificationIds;
+      try {
+        notificationIds = JSON.parse(stored);
+      } catch {
+        notificationIds = [stored];
+      }
+      if (Array.isArray(notificationIds)) {
+        await Promise.all(
+          notificationIds.map((id) =>
+            Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined),
+          ),
+        );
+      }
+    }
+    await AsyncStorage.removeItem(key).catch(() => undefined);
+  }
+}
+
+export async function cancelAllHabitReminders() {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const notificationKeys = keys.filter((key) => key.startsWith(NOTIFICATION_KEY_PREFIX));
+    if (notificationKeys.length > 0) {
+      await AsyncStorage.multiRemove(notificationKeys);
+    }
+  } catch {
+    // Ignore storage errors during sign-out cleanup.
+  }
+
   const Notifications = getNotifications();
   if (!Notifications) return;
-  const key = storageKey(habitId);
-  const stored = await AsyncStorage.getItem(key);
-  if (stored) {
-    let notificationIds;
-    try {
-      notificationIds = JSON.parse(stored);
-    } catch {
-      notificationIds = [stored];
-    }
-    await Promise.all(
-      notificationIds.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => undefined)),
-    );
-    await AsyncStorage.removeItem(key);
-  }
+  await Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined);
 }
 
 export async function syncHabitReminder(habit) {
@@ -105,4 +127,30 @@ export async function syncHabitReminder(habit) {
   );
   await AsyncStorage.setItem(storageKey(habit.id), JSON.stringify(notificationIds));
   return true;
+}
+
+export async function syncAllHabitReminders(habits) {
+  if (!Array.isArray(habits)) return;
+  const activeIds = new Set(habits.map((habit) => String(habit.id)));
+
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const staleIds = keys
+      .filter((key) => key.startsWith(NOTIFICATION_KEY_PREFIX))
+      .map((key) => key.slice(NOTIFICATION_KEY_PREFIX.length))
+      .filter((habitId) => !activeIds.has(habitId));
+    await Promise.all(staleIds.map((habitId) => cancelHabitReminder(habitId)));
+  } catch {
+    // Ignore storage read errors when cleaning stale keys.
+  }
+
+  await Promise.all(
+    habits.map((habit) => {
+      const time = formatReminderTime(habit.reminderTime);
+      if (habit.isActive === false || !time) {
+        return cancelHabitReminder(habit.id).catch(() => false);
+      }
+      return syncHabitReminder(habit).catch(() => false);
+    }),
+  );
 }

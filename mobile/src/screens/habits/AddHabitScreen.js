@@ -31,53 +31,64 @@ export default function AddHabitScreen({ navigation }) {
       hideSubscription.remove();
     };
   }, []);
+
   const mutation = useMutation({
     mutationFn: createHabit,
     onSuccess: async (habit) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['habits'] }),
         queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
+        queryClient.invalidateQueries({ queryKey: ['progress'] }),
       ]);
-      await syncHabitReminder(habit).catch((reason) => setError(reason.message));
-      showDialog({ title: 'Hazır!', message: 'Yeni alışkanlığın oluşturuldu.', actions: [
-        { text: 'Tamam', onPress: navigation.goBack },
-      ] });
+      let reminderWarning = '';
+      try {
+        await syncHabitReminder(habit);
+      } catch (reason) {
+        reminderWarning = reason?.message ?? 'Bildirim hatırlatması ayarlanamadı.';
+      }
+      showDialog({
+        title: 'Hazır!',
+        message: reminderWarning
+          ? `Yeni alışkanlığın oluşturuldu.\n\nNot: ${reminderWarning}`
+          : 'Yeni alışkanlığın oluşturuldu.',
+        actions: [{ text: 'Tamam', onPress: navigation.goBack }],
+      });
     },
     onError: (reason) => setError(reason.message),
   });
 
   return (
     <AppBackground>
-    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={80}
-      >
-      <ScrollView
-        ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={[styles.content, { paddingBottom: Math.max(keyboardHeight, 80) + 80 }]}
-      >
-        <Text style={styles.description}>Takip etmek istediğin küçük adımı tanımla.</Text>
-        <HabitForm
-          submitTitle="Alışkanlık oluştur"
-          loading={mutation.isPending}
-          serverError={error}
-          onSubmit={(payload) => {
-            setError('');
-            mutation.mutate(payload);
-          }}
-          onReminderFocus={() => {
-            reminderFocused.current = true;
-            scrollRef.current?.scrollToEnd({ animated: true });
-          }}
-          onReminderBlur={() => { reminderFocused.current = false; }}
-        />
-      </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      <SafeAreaView style={styles.safeArea} edges={['bottom']}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={80}
+        >
+          <ScrollView
+            ref={scrollRef}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            contentContainerStyle={[styles.content, { paddingBottom: Math.max(keyboardHeight, 80) + 80 }]}
+          >
+            <Text style={styles.description}>Takip etmek istediğin küçük adımı tanımla.</Text>
+            <HabitForm
+              submitTitle="Alışkanlık oluştur"
+              loading={mutation.isPending}
+              serverError={error}
+              onSubmit={(payload) => {
+                setError('');
+                mutation.mutate(payload);
+              }}
+              onReminderFocus={() => {
+                reminderFocused.current = true;
+                scrollRef.current?.scrollToEnd({ animated: true });
+              }}
+              onReminderBlur={() => { reminderFocused.current = false; }}
+            />
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </AppBackground>
   );
 }

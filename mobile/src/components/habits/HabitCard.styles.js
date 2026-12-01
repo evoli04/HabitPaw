@@ -5,6 +5,7 @@ import { shadows } from '../../theme/shadows';
 
 export const createStyles = (colors, compact) => StyleSheet.create({
   animatedCard: { borderRadius: 20 },
+  inactiveCard: { opacity: 0.65 },
   card: {
     ...shadows.card,
     shadowColor: colors.shadow,
@@ -44,9 +45,15 @@ export const createStyles = (colors, compact) => StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.primaryLight,
   },
+  iconInactive: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   content: { flex: 1, gap: 2, minWidth: 0 },
   title: { ...typography.body, fontWeight: '700', color: colors.textPrimary },
   completed: { textDecorationLine: 'line-through', color: colors.textSecondary },
   description: { ...typography.caption, color: colors.textSecondary },
   meta: { ...typography.caption, color: colors.primary },
+  metaInactive: { color: colors.textSecondary },
 });

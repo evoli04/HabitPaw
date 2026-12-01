@@ -1,5 +1,7 @@
 import { apiConfigError, apiRequest, bumpAuthEpoch } from './apiClient';
 import { emitSessionChange } from './authEvents';
+import { cancelAllHabitReminders } from './notificationService';
+import { clearPersistedQueryCache } from '../components/system/queryPersistence';
 import {
   clearTokens,
   getCachedUser,
@@ -91,6 +93,8 @@ export async function signOut() {
       body: { refreshToken },
     }).catch(() => undefined);
   }
+  await cancelAllHabitReminders().catch(() => undefined);
+  await clearPersistedQueryCache().catch(() => undefined);
   await clearTokens();
   emitSessionChange(null);
 }

@@ -1,38 +1,47 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
 import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import AppGateScreen from './src/components/system/AppGateScreen';
+import ErrorBoundary from './src/components/system/ErrorBoundary';
+import OfflineBanner, { useOfflineStatus } from './src/components/system/OfflineBanner';
+import UpdateBanner from './src/components/system/UpdateBanner';
+import {
+  queryClient,
+  queryPersistOptions,
+  setupOnlineManager,
+} from './src/components/system/queryPersistence';
+import LoadingScreen from './src/components/common/LoadingScreen';
 import { AuthProvider } from './src/contexts/AuthContext';
-import { useAuth } from './src/hooks/useAuth';
+import { CoinProvider } from './src/contexts/CoinContext';
+import { DialogProvider } from './src/contexts/DialogContext';
+import { ShopProvider } from './src/contexts/ShopContext';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 import { useAppTheme } from './src/hooks/useAppTheme';
-import LoadingScreen from './src/components/common/LoadingScreen';
+import { useAuth } from './src/hooks/useAuth';
 import RootNavigator from './src/navigation/RootNavigator';
-import { DialogProvider } from './src/contexts/DialogContext';
-import { CoinProvider } from './src/contexts/CoinContext';
-import { ShopProvider } from './src/contexts/ShopContext';
+import {
+  dismissUpdateVersion,
+  evaluateAppConfig,
+  fetchAppConfig,
+  getCurrentAppVersion,
+  isUpdateVersionDismissed,
+} from './src/services/appConfigService';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      staleTime: 30_000,
-      refetchOnWindowFocus: false,
-    },
-    mutations: {
-      retry: 0,
-    },
-  },
-});
+setupOnlineManager();
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <DialogProvider>
-          <AppContent />
-        </DialogProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <ErrorBoundary>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <DialogProvider>
+            <AppContent />
+          </DialogProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </ErrorBoundary>
   );
 }
 
@@ -42,21 +51,115 @@ function AppContent() {
     return <LoadingScreen message="Tema hazırlanıyor…" />;
   }
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider client={queryClient} persistOptions={queryPersistOptions}>
       <AuthProvider>
-        <SessionContent isDark={isDark} />
+        <AppStatusWrapper isDark={isDark} />
       </AuthProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
+  );
+}
+
+function AppStatusWrapper({ isDark }) {
+  const isOffline = useOfflineStatus();
+  const appStateRef = useRef(AppState.currentState);
+  const [appConfig, setAppConfig] = useState(null);
+  const [retryingConfig, setRetryingConfig] = useState(false);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const currentVersion = getCurrentAppVersion();
+
+  const checkConfig = useCallback(async ({ force = false } = {}) => {
+    const config = await fetchAppConfig({ force });
+    if (config) {
+      setAppConfig(config);
+    }
+  }, []);
+
+  useEffect(() => {
+    checkConfig({ force: true });
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const prevState = appStateRef.current;
+      appStateRef.current = nextState;
+      if (prevState !== 'active' && nextState === 'active') {
+        checkConfig({ force: false });
+      }
+    });
+    return () => subscription.remove();
+  }, [checkConfig]);
+
+  const status = evaluateAppConfig(appConfig, currentVersion);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!status.updateAvailable || !status.latestVersion) {
+      setUpdateDismissed(false);
+      return undefined;
+    }
+    isUpdateVersionDismissed(status.latestVersion).then((dismissed) => {
+      if (mounted) setUpdateDismissed(dismissed);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [status.latestVersion, status.updateAvailable]);
+
+  const handleRetryConfig = useCallback(async () => {
+    setRetryingConfig(true);
+    try {
+      await checkConfig({ force: true });
+    } finally {
+      setRetryingConfig(false);
+    }
+  }, [checkConfig]);
+
+  const handleDismissUpdate = useCallback(async () => {
+    setUpdateDismissed(true);
+    await dismissUpdateVersion(status.latestVersion);
+  }, [status.latestVersion]);
+
+  if (status.gate === 'maintenance' || status.gate === 'force_update') {
+    return (
+      <>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
+        <AppGateScreen
+          mode={status.gate === 'maintenance' ? 'maintenance' : 'update'}
+          maintenanceMessage={status.maintenanceMessage}
+          minSupportedVersion={status.minSupportedVersion}
+          currentVersion={currentVersion}
+          updateUrl={status.updateUrl}
+          onRetry={handleRetryConfig}
+          retrying={retryingConfig}
+        />
+      </>
+    );
+  }
+
+  const showUpdateBanner = Boolean(
+    status.updateAvailable && status.latestVersion && !updateDismissed,
+  );
+
+  return (
+    <View style={{ flex: 1 }}>
+      <OfflineBanner isOffline={isOffline} />
+      {showUpdateBanner ? (
+        <UpdateBanner
+          latestVersion={status.latestVersion}
+          updateUrl={status.updateUrl}
+          includeTopInset={!isOffline}
+          onDismiss={handleDismissUpdate}
+        />
+      ) : null}
+      <SessionContent isDark={isDark} />
+    </View>
   );
 }
 
 function SessionContent({ isDark }) {
   const { user } = useAuth();
   const content = (
-    <>
+    <View style={{ flex: 1 }}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <RootNavigator />
-    </>
+    </View>
   );
 
   if (!user) return content;
