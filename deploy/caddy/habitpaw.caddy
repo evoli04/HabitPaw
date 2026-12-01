@@ -1,0 +1,17 @@
+# HabitPaw backend reverse proxy (/etc/caddy/sites/habitpaw.caddy).
+#
+# To switch to a custom domain with automatic HTTPS (Let's Encrypt) later:
+# 1. Point the domain's DNS A record to 92.5.114.10.
+# 2. Replace `http://92.5.114.10` below with your domain name (without `http://`), e.g.:
+#      habitpaw.harmony.engineer {
+#          encode zstd gzip
+#          reverse_proxy 127.0.0.1:3002
+#      }
+# 3. Validate and reload Caddy on the server:
+#      sudo caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+#      sudo systemctl reload caddy
+
+http://92.5.114.10 {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3002
+}
