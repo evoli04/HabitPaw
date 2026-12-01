@@ -72,7 +72,7 @@ export default function LoginScreen({ navigation, route }) {
             <Text style={styles.subtitle}>Paw seni ve alışkanlıklarını özledi.</Text>
           </View>
           {resetNotice ? (
-            <View accessibilityRole="status" style={styles.noticeBanner}>
+            <View accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.noticeBanner}>
               <Ionicons name="checkmark-circle-outline" size={20} color={colors.primary} />
               <Text style={styles.noticeText}>
                 Şifren sıfırlandı. Yeni şifrenle giriş yapabilirsin.

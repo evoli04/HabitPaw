@@ -247,7 +247,12 @@ export async function apiRequest(path, options = {}) {
 
     let result = await performFetch(normalizedPath, options, accessToken);
 
-    if (!result.ok && result.status === 401 && requiresAuth) {
+    if (
+      !result.ok &&
+      result.status === 401 &&
+      requiresAuth &&
+      result.payload?.code !== 'INVALID_CREDENTIALS'
+    ) {
       if (authEpoch !== requestEpoch) {
         throw buildApiError(401, result.payload, { isAuthFailure: true });
       }

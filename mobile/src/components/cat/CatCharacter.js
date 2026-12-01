@@ -1,6 +1,7 @@
-import { useIsFocused } from '@react-navigation/native';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Image, Text, useWindowDimensions, View } from 'react-native';
+import { useOptionalShop } from '../../contexts/ShopContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { createStyles } from './CatCharacter.styles';
 
@@ -15,13 +16,16 @@ const moodImages = {
 function CatCharacter({ mood = 'neutral', size = 'large', animated = true, prominent = false }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const isFocused = useIsFocused();
+  const isFocused = useSafeIsFocused();
+  const equippedItem = useOptionalShop()?.equippedItem ?? null;
   const [reduceMotion, setReduceMotion] = useState(false);
   const isSmall = size === 'small';
   const { width, height } = useWindowDimensions();
   const responsiveSize = prominent
     ? Math.min(width * 0.92, height * 0.42, 390)
     : Math.min(width * 0.68, 300);
+  const imageSize = isSmall ? 88 : responsiveSize;
+  const accessoryScale = imageSize / 88;
   const translateY = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(1)).current;
 
@@ -107,18 +111,36 @@ function CatCharacter({ mood = 'neutral', size = 'large', animated = true, promi
         </>
       ) : null}
       <Animated.View style={{ transform: [{ translateY }, { scale }] }}>
-        <Image
-          accessibilityRole="image"
-          accessibilityLabel={`HabitPaw kedisi: ${mood}`}
-          source={moodImages[mood] || moodImages.neutral}
-          resizeMode="contain"
-          style={[
-            styles.image,
-            isSmall
-              ? styles.smallImage
-              : { width: responsiveSize, height: responsiveSize },
-          ]}
-        />
+        <View style={{ width: imageSize, height: imageSize }}>
+          <Image
+            accessibilityRole="image"
+            accessibilityLabel={`HabitPaw kedisi: ${mood}`}
+            source={moodImages[mood] || moodImages.neutral}
+            resizeMode="contain"
+            style={[
+              styles.image,
+              isSmall
+                ? styles.smallImage
+                : { width: responsiveSize, height: responsiveSize },
+            ]}
+          />
+          {equippedItem?.image && equippedItem.previewStyle ? (
+            <Image
+              source={equippedItem.image}
+              resizeMode="contain"
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={{
+                position: 'absolute',
+                zIndex: 3,
+                left: (equippedItem.previewStyle.left ?? 0) * accessoryScale,
+                top: (equippedItem.previewStyle.top ?? 0) * accessoryScale,
+                width: (equippedItem.previewStyle.width ?? 0) * accessoryScale,
+                height: (equippedItem.previewStyle.height ?? 0) * accessoryScale,
+              }}
+            />
+          ) : null}
+        </View>
       </Animated.View>
     </View>
   );

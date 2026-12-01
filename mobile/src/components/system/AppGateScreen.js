@@ -53,7 +53,7 @@ export default function AppGateScreen({
                 />
               ) : null}
               <AppButton
-                title="Tekrar kontrol et"
+                title="Tekrar dene"
                 variant={isMaintenance ? 'primary' : 'outline'}
                 icon="refresh-outline"
                 loading={retrying}

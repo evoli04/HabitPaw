@@ -22,7 +22,7 @@ export default function UpdateBanner({ latestVersion, updateUrl, onDismiss, incl
 
   return (
     <View
-      accessibilityRole="banner"
+      accessibilityRole="alert"
       style={[
         styles.banner,
         { paddingTop: includeTopInset ? Math.max(insets.top, 6) : 8 },

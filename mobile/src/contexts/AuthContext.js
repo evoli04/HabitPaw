@@ -16,13 +16,17 @@ export function AuthProvider({ children }) {
   const applySession = useCallback(
     (nextSession) => {
       const nextUserId = nextSession?.user?.id ?? null;
-      if (!nextSession || activeUserIdRef.current !== nextUserId) {
+      const previousUserId = activeUserIdRef.current;
+      // Cold start (no previous user) must keep the cache restored from storage;
+      // only wipe it on logout or a real user switch.
+      const userSwitched = previousUserId !== null && previousUserId !== nextUserId;
+      if (!nextSession || userSwitched) {
         queryClient.clear();
         if (!nextSession) {
           clearPersistedQueryCache().catch(() => undefined);
         }
-        activeUserIdRef.current = nextUserId;
       }
+      activeUserIdRef.current = nextUserId;
       setSession(nextSession);
     },
     [queryClient],

@@ -46,7 +46,7 @@ export default function ProfileScreen({ navigation }) {
   const tabOffset = Math.max(insets.bottom, 14);
   const scrollBottomPadding = Math.max(
     layout.tabBarHeight + tabOffset + spacing.lg,
-    tabOffset + 172,
+    tabOffset + 172 + spacing.xl,
   );
   const [loading, setLoading] = useState(false);
   const logoutRef = useRef(false);

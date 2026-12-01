@@ -269,7 +269,7 @@ export default function OnboardingScreen({ navigation, route }) {
                 onPress={handleRequestNotifications}
               />
               {permissionMessage ? (
-                <Text accessibilityRole="status" style={styles.permissionNote}>
+                <Text accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.permissionNote}>
                   {permissionMessage}
                 </Text>
               ) : null}

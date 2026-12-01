@@ -96,7 +96,7 @@ export default function ResetPasswordScreen({ navigation, route }) {
             </Text>
           </View>
           {route?.params?.codeSent ? (
-            <View accessibilityRole="status" style={styles.noticeBanner}>
+            <View accessibilityRole="text" accessibilityLiveRegion="polite" style={styles.noticeBanner}>
               <Ionicons name="mail-outline" size={20} color={colors.primary} />
               <Text style={styles.noticeText}>
                 Eğer bu e-postayla kayıtlı bir hesap varsa 6 haneli doğrulama kodu gönderildi. Kod 15 dakika geçerlidir.

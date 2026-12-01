@@ -76,7 +76,11 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: Boolean(habit.completedToday) }}
-              accessibilityLabel={`${habit.title} tamamlandı olarak işaretle`}
+              accessibilityLabel={
+                habit.completedToday
+                  ? `${habit.title} tamamlandı, geri almak için dokun`
+                  : `${habit.title} tamamlandı olarak işaretle`
+              }
               disabled={toggling}
               hitSlop={8}
               onPress={onToggle}

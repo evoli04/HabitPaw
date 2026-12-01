@@ -137,3 +137,7 @@ export function useShop() {
   if (!value) throw new Error('useShop, ShopProvider içinde kullanılmalıdır.');
   return value;
 }
+
+export function useOptionalShop() {
+  return useContext(ShopContext);
+}

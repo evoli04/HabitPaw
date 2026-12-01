@@ -1,4 +1,4 @@
-import { useIsFocused } from '@react-navigation/native';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Animated, Image, Modal, Pressable, Text, View } from 'react-native';
 import { useAppTheme } from '../../hooks/useAppTheme';
@@ -16,7 +16,7 @@ export default function CelebrationPopup({
 }) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const isFocused = useIsFocused();
+  const isFocused = useSafeIsFocused();
   const [reduceMotion, setReduceMotion] = useState(false);
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.72)).current;
