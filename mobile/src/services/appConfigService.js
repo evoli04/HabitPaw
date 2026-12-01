@@ -43,7 +43,9 @@ export async function fetchAppConfig({ force = false } = {}) {
 
   lastCheckedAt = now;
   try {
-    const config = await apiRequest('/app-config', {
+    // A forced check ("Tekrar dene") must skip the HTTP cache (Cache-Control max-age).
+    const path = force ? `/app-config?_=${now}` : '/app-config';
+    const config = await apiRequest(path, {
       method: 'GET',
       auth: false,
       timeout: 6000,
