@@ -23,6 +23,7 @@ import {
 
 const REFRESH_TOKEN_BYTES = 32;
 const MS_PER_DAY = 86_400_000;
+const REFRESH_TOKEN_RETENTION_DAYS = 7;
 
 export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -125,6 +126,7 @@ export class AuthService {
       );
     }
 
+    await this.cleanupStaleRefreshTokens(profile.id);
     const tokens = await this.issueTokenPair(profile.id, profile.email);
     return {
       ...tokens,
@@ -216,6 +218,8 @@ export class AuthService {
           expiresAt: newExpiresAt,
         },
       });
+
+      await this.cleanupStaleRefreshTokens(existing.userId, tx);
     });
 
     const accessToken = await this.signAccessToken(
@@ -259,6 +263,21 @@ export class AuthService {
     }
 
     return profile;
+  }
+
+  private async cleanupStaleRefreshTokens(
+    userId: string,
+    client: Prisma.TransactionClient | PrismaService = this.prisma,
+  ): Promise<void> {
+    const cutoff = new Date(
+      Date.now() - REFRESH_TOKEN_RETENTION_DAYS * MS_PER_DAY,
+    );
+    await client.refreshToken.deleteMany({
+      where: {
+        userId,
+        OR: [{ expiresAt: { lt: cutoff } }, { revokedAt: { lt: cutoff } }],
+      },
+    });
   }
 
   private async issueTokenPair(

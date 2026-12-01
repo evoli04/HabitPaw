@@ -39,6 +39,7 @@ describe('AuthService', () => {
       create: jest.fn(),
       findUnique: jest.fn(),
       updateMany: jest.fn(),
+      deleteMany: jest.fn(),
     },
     $transaction: jest.fn(),
   };
@@ -158,6 +159,15 @@ describe('AuthService', () => {
       expect(result.accessToken).toBe('signed.jwt.token');
       expect(result.expiresIn).toBe(900);
       expect(result.user.email).toBe('ada@example.com');
+      expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({
+        where: {
+          userId: USER_ID,
+          OR: [
+            { expiresAt: { lt: expect.any(Date) as Date } },
+            { revokedAt: { lt: expect.any(Date) as Date } },
+          ],
+        },
+      });
     });
 
     it('throws 401 INVALID_CREDENTIALS with the same message for wrong password and unknown email', async () => {
@@ -232,6 +242,15 @@ describe('AuthService', () => {
       expect(rtCalls[0][0].data.tokenHash).toBe(
         hashRefreshToken(result.refreshToken),
       );
+      expect(prismaMock.refreshToken.deleteMany).toHaveBeenCalledWith({
+        where: {
+          userId: USER_ID,
+          OR: [
+            { expiresAt: { lt: expect.any(Date) as Date } },
+            { revokedAt: { lt: expect.any(Date) as Date } },
+          ],
+        },
+      });
     });
 
     it('detects reuse of an already-revoked token, revokes ALL user tokens, and throws 401 REFRESH_TOKEN_REUSED', async () => {

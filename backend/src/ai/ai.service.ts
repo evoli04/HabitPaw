@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ApiException } from '../common/exceptions/api.exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { HabitsService } from '../habits/habits.service';
+import { MAX_SUGGESTIONS } from './ai.constants';
 import { ExperienceLevel, SuggestHabitsDto } from './dto/suggest-habits.dto';
 import {
   HabitSuggestionDto,
@@ -13,7 +14,6 @@ import { TestConnectionResponseDto } from './dto/test-connection.dto';
 import { LlmProviderFactory } from './llm/llm-provider.factory';
 import type { LlmConfig } from './llm/llm.types';
 
-const MAX_SUGGESTIONS = 3;
 const MAX_OUTPUT_TOKENS = 4000;
 const REMINDER_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -156,51 +156,66 @@ export class AiService {
     };
   }
 
-  /** Turns stored suggestions into real habits — the AI never writes to `habits` itself. */
+  /** Turns stored suggestions into real habits — idempotent per recommendation. */
   async acceptSuggestions(
     userId: string,
     recommendationId: string,
     indexes: number[],
   ) {
-    const recommendation = await this.prisma.aiRecommendation.findFirst({
-      where: { id: recommendationId, userId },
-      select: { suggestions: true },
+    return this.prisma.$transaction(async (tx) => {
+      const recommendation = await tx.aiRecommendation.findFirst({
+        where: { id: recommendationId, userId },
+        select: { suggestions: true, acceptedAt: true },
+      });
+      if (!recommendation) {
+        throw new ApiException(
+          HttpStatus.NOT_FOUND,
+          'NOT_FOUND',
+          'Recommendation not found',
+        );
+      }
+
+      if (recommendation.acceptedAt !== null) {
+        return [];
+      }
+
+      const stored =
+        recommendation.suggestions as unknown as HabitSuggestionDto[];
+      const unique = [...new Set(indexes)];
+
+      const invalid = unique.filter((index) => index >= stored.length);
+      if (invalid.length > 0) {
+        throw new ApiException(
+          HttpStatus.BAD_REQUEST,
+          'BAD_REQUEST',
+          `Suggestion index out of range: ${invalid.join(', ')}`,
+        );
+      }
+
+      const claimed = await tx.aiRecommendation.updateMany({
+        where: { id: recommendationId, userId, acceptedAt: null },
+        data: { acceptedAt: new Date() },
+      });
+      if (claimed.count === 0) {
+        return [];
+      }
+
+      // One batched round trip rather than one per suggestion — see
+      // `HabitsService.createMany`.
+      return this.habits.createMany(
+        userId,
+        unique.map((index) => {
+          const suggestion = stored[index];
+          return {
+            title: suggestion.title,
+            description: suggestion.description,
+            frequency: suggestion.frequency,
+            reminderTime: suggestion.reminderTime,
+          };
+        }),
+        tx,
+      );
     });
-    if (!recommendation) {
-      throw new ApiException(
-        HttpStatus.NOT_FOUND,
-        'NOT_FOUND',
-        'Recommendation not found',
-      );
-    }
-
-    const stored =
-      recommendation.suggestions as unknown as HabitSuggestionDto[];
-    const unique = [...new Set(indexes)];
-
-    const invalid = unique.filter((index) => index >= stored.length);
-    if (invalid.length > 0) {
-      throw new ApiException(
-        HttpStatus.BAD_REQUEST,
-        'BAD_REQUEST',
-        `Suggestion index out of range: ${invalid.join(', ')}`,
-      );
-    }
-
-    // One batched round trip rather than one per suggestion — see
-    // `HabitsService.createMany`.
-    return this.habits.createMany(
-      userId,
-      unique.map((index) => {
-        const suggestion = stored[index];
-        return {
-          title: suggestion.title,
-          description: suggestion.description,
-          frequency: suggestion.frequency,
-          reminderTime: suggestion.reminderTime,
-        };
-      }),
-    );
   }
 }
 

@@ -8,7 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiOkResponse,
@@ -16,10 +16,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { AiService } from './ai.service';
+import { AcceptSuggestionsDto } from './dto/accept-suggestions.dto';
 import { SuggestHabitsDto } from './dto/suggest-habits.dto';
 import { SuggestHabitsResponseDto } from './dto/habit-suggestion.dto';
-import { AcceptSuggestionsDto } from './dto/accept-suggestions.dto';
 import { TestConnectionResponseDto } from './dto/test-connection.dto';
+import { AiThrottlerGuard } from './guards/ai-throttler.guard';
 import { ApiLlmHeaders, LlmConfigHeader } from './llm/llm-config.decorator';
 import type { LlmConfig } from './llm/llm.types';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -36,7 +37,7 @@ export class AiController {
 
   // Throttled on AI endpoints that call external LLM providers.
   // `accept` just writes rows, so it stays on the normal habit limits.
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(AiThrottlerGuard)
   @Post('habit-suggestions')
   @ApiOperation({
     summary: 'Ask the configured BYOK LLM for habits matching a free-text goal',
@@ -51,9 +52,9 @@ export class AiController {
     return this.aiService.suggestHabits(user.id, dto, llmConfig);
   }
 
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(AiThrottlerGuard)
   @Throttle({
-    default: {
+    ai: {
       limit: TEST_CONNECTION_THROTTLE_LIMIT,
       ttl: TEST_CONNECTION_THROTTLE_TTL_MS,
     },

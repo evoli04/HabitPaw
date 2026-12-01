@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AiController } from './ai.controller';
 import { AiService } from './ai.service';
+import { AiThrottlerGuard } from './guards/ai-throttler.guard';
 import { HabitsModule } from '../habits/habits.module';
 import { BaseUrlGuard } from './llm/base-url.guard';
 import { GeminiProvider } from './llm/gemini.provider';
@@ -19,7 +20,7 @@ import { LlmProviderFactory } from './llm/llm-provider.factory';
       useFactory: (config: ConfigService) => ({
         throttlers: [
           {
-            name: 'default',
+            name: 'ai',
             ttl: config.get<number>('AI_THROTTLE_TTL_MS', 3_600_000),
             limit: config.get<number>('AI_THROTTLE_LIMIT', 5),
           },
@@ -29,6 +30,7 @@ import { LlmProviderFactory } from './llm/llm-provider.factory';
   ],
   controllers: [AiController],
   providers: [
+    AiThrottlerGuard,
     BaseUrlGuard,
     GeminiProvider,
     OpenAiProvider,

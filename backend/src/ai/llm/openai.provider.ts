@@ -2,7 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 import { ApiException } from '../../common/exceptions/api.exception';
-import { BaseUrlGuard, noRedirectFetch } from './base-url.guard';
+import { BaseUrlGuard, findCauseApiException } from './base-url.guard';
 import {
   type GenerateJsonInput,
   type GenerateJsonResult,
@@ -24,7 +24,8 @@ export class OpenAiProvider implements LlmProvider {
   protected createClient(cfg: LlmCallConfig, safeBaseUrl?: string): OpenAI {
     return new OpenAI({
       apiKey: cfg.apiKey,
-      ...(safeBaseUrl ? { baseURL: safeBaseUrl, fetch: noRedirectFetch } : {}),
+      ...(safeBaseUrl ? { baseURL: safeBaseUrl } : {}),
+      fetch: this.baseUrlGuard.getFetch(),
       timeout: cfg.timeoutMs,
       maxRetries: 1,
     });
@@ -144,6 +145,8 @@ export class OpenAiProvider implements LlmProvider {
     model: string,
   ): ApiException {
     if (error instanceof ApiException) return error;
+    const causeApiException = findCauseApiException(error);
+    if (causeApiException) return causeApiException;
 
     // Most specific SDK error classes first — never string-match error messages.
     if (error instanceof OpenAI.APIConnectionTimeoutError) {

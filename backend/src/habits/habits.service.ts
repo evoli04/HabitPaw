@@ -19,8 +19,9 @@ import {
 } from './habit-schedule';
 import { computeHabitStreak } from './habit-streak';
 
-function toTimeDate(value?: string): Date | undefined {
-  if (!value) return undefined;
+function toTimeDate(value?: string | null): Date | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
   return new Date(`1970-01-01T${value}:00.000Z`);
 }
 
@@ -56,10 +57,14 @@ export class HabitsService {
    * `createMany` would batch too, but it does not return the created rows and
    * callers need them.
    */
-  createMany(userId: string, dtos: CreateHabitDto[]) {
-    return this.prisma.$transaction(
+  createMany(
+    userId: string,
+    dtos: CreateHabitDto[],
+    tx?: Prisma.TransactionClient,
+  ) {
+    const buildCreates = (client: Prisma.TransactionClient | PrismaService) =>
       dtos.map((dto) =>
-        this.prisma.habit.create({
+        client.habit.create({
           data: {
             userId,
             title: dto.title,
@@ -68,8 +73,12 @@ export class HabitsService {
             reminderTime: toTimeDate(dto.reminderTime),
           },
         }),
-      ),
-    );
+      );
+
+    if (tx) {
+      return Promise.all(buildCreates(tx));
+    }
+    return this.prisma.$transaction(buildCreates(this.prisma));
   }
 
   findAll(userId: string) {
@@ -102,6 +111,7 @@ export class HabitsService {
           description: dto.description,
           frequency: dto.frequency,
           reminderTime: toTimeDate(dto.reminderTime),
+          isActive: dto.isActive,
         },
       });
     } catch (error) {

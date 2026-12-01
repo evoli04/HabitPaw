@@ -9,11 +9,11 @@
 | `habits.module.ts` | declares `HabitsController`, provides/exports `HabitsService`. Relies on the global `PrismaModule` — no explicit import needed. Imports `CoinsModule` for reward payouts. |
 | `habit-schedule.ts` | shared calendar helpers (`FREQUENCIES_BY_WEEKDAY`, `isScheduledOn`, `toUtcDateOnly`, …) — also used by `ProgressService`, see [progress.md](progress.md) |
 | `habit-streak.ts` | `computeHabitStreak` — pure per-habit streak maths behind `GET /habits/:id/streak` |
-| `habits.controller.ts` | routes below. `@ApiTags('habits')`, `@ApiBearerAuth('access-token')`. |
+| `habits.controller.ts` | routes below (`ParseUUIDPipe` on all `:id` params). `@ApiTags('habits')`, `@ApiBearerAuth('access-token')`. |
 | `habits.service.ts` | business logic, ownership checks, date handling |
-| `dto/create-habit.dto.ts` | `title` (≤100, required), `description?` (≤500), `frequency?` (`HabitFrequency`, default `daily`), `reminderTime?` (`HH:mm`, regex-validated) |
+| `dto/create-habit.dto.ts` | `title` (trimmed, 1..100, required), `description?` (≤500), `frequency?` (`HabitFrequency`, default `daily`), `reminderTime?` (`HH:mm`, regex-validated) |
 | `dto/habit-streak.dto.ts` | `HabitStreakResponseDto` — `habitId`, `currentStreak`, `longestStreak`, `lastCompletedOn` |
-| `dto/update-habit.dto.ts` | `PartialType(CreateHabitDto)` from `@nestjs/swagger` — same fields, all optional, Swagger schema stays in sync with validators |
+| `dto/update-habit.dto.ts` | `PartialType(CreateHabitDto)` + `isActive?: boolean`, allowing `null` on `description` and `reminderTime` to clear stored values |
 
 ## Routes
 

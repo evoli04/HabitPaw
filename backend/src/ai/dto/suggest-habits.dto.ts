@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsInt,
@@ -7,6 +8,7 @@ import {
   Max,
   MaxLength,
   Min,
+  MinLength,
 } from 'class-validator';
 
 export enum ExperienceLevel {
@@ -17,12 +19,17 @@ export enum ExperienceLevel {
 
 export class SuggestHabitsDto {
   @ApiProperty({
+    minLength: 1,
     maxLength: 300,
     example: 'Daha üretken olmak ve sabahları erken kalkmak istiyorum',
     description:
       'Free-text goal written by the user — the context sent to the AI',
   })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
+  @MinLength(1)
   @MaxLength(300)
   goal: string;
 

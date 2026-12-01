@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
 } from '@nestjs/common';
@@ -44,7 +45,10 @@ export class HabitsController {
   }
 
   @Get(':id')
-  findOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  findOne(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.habitsService.findOneOrThrow(user.id, id);
   }
 
@@ -60,7 +64,7 @@ export class HabitsController {
   @ApiOkResponse({ type: HabitStreakResponseDto })
   getStreak(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<HabitStreakResponseDto> {
     return this.habitsService.getStreak(user.id, id);
   }
@@ -68,7 +72,7 @@ export class HabitsController {
   @Patch(':id')
   update(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateHabitDto,
   ) {
     return this.habitsService.update(user.id, id, dto);
@@ -76,18 +80,27 @@ export class HabitsController {
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.habitsService.remove(user.id, id);
   }
 
   @Post(':id/complete')
-  complete(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  complete(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.habitsService.complete(user.id, id);
   }
 
   @Delete(':id/complete')
   @HttpCode(204)
-  uncomplete(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+  uncomplete(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.habitsService.uncomplete(user.id, id);
   }
 
@@ -103,7 +116,7 @@ export class HabitsController {
   @ApiOkResponse({ type: ClaimRewardResponseDto })
   claimReward(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ClaimRewardResponseDto> {
     return this.habitsService.claimReward(user.id, id);
   }

@@ -48,6 +48,7 @@ model RefreshToken {
   user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expiresAt])
   @@map("refresh_tokens")
 }
 
@@ -124,6 +125,7 @@ model CoinTransaction {
   /// treats NULLs as distinct, so they are unaffected by this constraint.
   @@unique([habitId, rewardDate])
   @@index([userId, createdAt])
+  @@index([habitId])
   @@map("coin_transactions")
 }
 
@@ -147,13 +149,14 @@ model UserShopItem {
 }
 
 model AiRecommendation {
-  id             String   @id @default(uuid()) @db.Uuid
-  userId         String   @map("user_id") @db.Uuid
-  goal           String?  @db.VarChar(300)
-  requestContext Json     @map("request_context")
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  goal           String?   @db.VarChar(300)
+  requestContext Json      @map("request_context")
   suggestions    Json
-  model          String   @db.VarChar(150)
-  createdAt      DateTime @default(now()) @map("created_at")
+  model          String    @db.VarChar(150)
+  acceptedAt     DateTime? @map("accepted_at") @db.Timestamptz
+  createdAt      DateTime  @default(now()) @map("created_at")
 
   user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
 

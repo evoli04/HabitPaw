@@ -25,11 +25,15 @@ describe('AppModule bootstrap (e2e)', () => {
     }
   });
 
-  it('GET /api/health returns 200 ok', () => {
+  it('GET /api/health returns 200 ok with db up', () => {
     return request(app.getHttpServer())
       .get('/api/health')
       .expect(200)
-      .expect({ status: 'ok' });
+      .expect({ status: 'ok', db: 'up' });
+  });
+
+  it('GET /api returns 404 after AppController removal', () => {
+    return request(app.getHttpServer()).get('/api').expect(404);
   });
 
   it('GET /api/auth/me without token returns 401 UNAUTHORIZED', async () => {

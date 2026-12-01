@@ -580,7 +580,11 @@ describe('LLM Providers', () => {
     let provider: TestableAnthropicProvider;
 
     beforeEach(() => {
-      provider = new TestableAnthropicProvider(createConfigService());
+      const config = createConfigService();
+      provider = new TestableAnthropicProvider(
+        config,
+        new BaseUrlGuard(config),
+      );
     });
 
     it('uses messages.parse with zodOutputFormat and omits forbidden parameters', async () => {
@@ -776,7 +780,7 @@ describe('LLM Providers', () => {
       const baseUrlGuard = new BaseUrlGuard(config);
       const gemini = new TestableGeminiProvider(config);
       const openai = new TestableOpenAiProvider(config, baseUrlGuard);
-      const anthropic = new TestableAnthropicProvider(config);
+      const anthropic = new TestableAnthropicProvider(config, baseUrlGuard);
       const factory = new LlmProviderFactory(config, gemini, openai, anthropic);
 
       expect(factory.getProvider('gemini')).toBe(gemini);
@@ -829,6 +833,75 @@ describe('LLM Providers', () => {
         'LLM_INVALID_API_KEY',
       );
       expect(gemini.mockGenerateContent).toHaveBeenCalledTimes(1);
+    });
+
+    it('unwraps SSRF ApiException from connect-time DNS rebinding cause in OpenAI and Anthropic', async () => {
+      const ssrfErr = new ApiException(
+        HttpStatus.BAD_REQUEST,
+        'LLM_BASE_URL_FORBIDDEN',
+        'Base URL resolves to a forbidden IP address',
+      );
+      const fetchErr = new TypeError('fetch failed', { cause: ssrfErr });
+
+      const config = createConfigService();
+      const baseUrlGuard = new BaseUrlGuard(config);
+      const openai = new TestableOpenAiProvider(config, baseUrlGuard);
+      openai.mockCreate.mockRejectedValueOnce(
+        new OpenAI.APIConnectionError({ cause: fetchErr }),
+      );
+      await expectApiException(
+        openai.generateJson(SAMPLE_INPUT, {
+          apiKey: SECRET_KEY,
+          model: 'gpt-4o-mini',
+          timeoutMs: 35_000,
+        }),
+        HttpStatus.BAD_REQUEST,
+        'LLM_BASE_URL_FORBIDDEN',
+      );
+
+      const anthropic = new TestableAnthropicProvider(config, baseUrlGuard);
+      anthropic.mockParse.mockRejectedValueOnce(
+        new Anthropic.APIConnectionError({ cause: fetchErr }),
+      );
+      await expectApiException(
+        anthropic.generateJson(SAMPLE_INPUT, {
+          apiKey: SECRET_KEY,
+          model: ANTHROPIC_DEFAULT_MODEL,
+          timeoutMs: 35_000,
+        }),
+        HttpStatus.BAD_REQUEST,
+        'LLM_BASE_URL_FORBIDDEN',
+      );
+    });
+
+    it('passes BaseUrlGuard fetch to real OpenAI and Anthropic client constructors', async () => {
+      const config = createConfigService();
+      const baseUrlGuard = new BaseUrlGuard(config);
+      const getFetchSpy = jest.spyOn(baseUrlGuard, 'getFetch');
+
+      const realOpenAi = new (class extends OpenAiProvider {
+        exposeCreateClient() {
+          return this.createClient(
+            { apiKey: SECRET_KEY, model: 'gpt-4o-mini', timeoutMs: 35_000 },
+            'https://openrouter.ai/api/v1',
+          );
+        }
+      })(config, baseUrlGuard);
+      realOpenAi.exposeCreateClient();
+
+      const realAnthropic = new (class extends AnthropicProvider {
+        exposeCreateClient() {
+          return this.createClient({
+            apiKey: SECRET_KEY,
+            model: ANTHROPIC_DEFAULT_MODEL,
+            timeoutMs: 35_000,
+          });
+        }
+      })(config, baseUrlGuard);
+      realAnthropic.exposeCreateClient();
+
+      expect(getFetchSpy).toHaveBeenCalledTimes(2);
+      await baseUrlGuard.onModuleDestroy();
     });
   });
 });

@@ -2,7 +2,13 @@ import { HttpStatus } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as dns from 'node:dns';
 import { ApiException } from '../../common/exceptions/api.exception';
-import { assertSafeBaseUrl, BaseUrlGuard, isBlockedIp } from './base-url.guard';
+import {
+  assertSafeBaseUrl,
+  BaseUrlGuard,
+  createSsrfSafeLookup,
+  isBlockedIp,
+  noRedirectFetch,
+} from './base-url.guard';
 
 function expectForbidden(error: unknown): void {
   expect(error).toBeInstanceOf(ApiException);
@@ -48,6 +54,17 @@ describe('BaseUrlGuard / SSRF protection', () => {
         '::ffff:169.254.169.254 (IPv4-mapped metadata)',
         'https://[::ffff:169.254.169.254]/v1',
       ],
+      ['100::1 (IPv6 discard-only)', 'https://[100::1]/v1'],
+      ['2001:db8::1 (IPv6 documentation)', 'https://[2001:db8::1]/v1'],
+      ['2002:7f00:0001::1 (IPv6 6to4)', 'https://[2002:7f00:0001::1]/v1'],
+      [
+        '64:ff9b::127.0.0.1 (NAT64 embedded loopback)',
+        'https://[64:ff9b::127.0.0.1]/v1',
+      ],
+      [
+        '64:ff9b::10.0.0.1 (NAT64 embedded private)',
+        'https://[64:ff9b::10.0.0.1]/v1',
+      ],
     ] as const;
 
     it.each(blockedUrls)('rejects %s', async (_label, url) => {
@@ -58,11 +75,16 @@ describe('BaseUrlGuard / SSRF protection', () => {
       expect(lookupSpy).not.toHaveBeenCalled();
     });
 
-    it('detects direct isBlockedIp checks for dotted IPv4-mapped IPv6', () => {
+    it('detects direct isBlockedIp checks for dotted IPv4-mapped IPv6 and special IPv6 ranges', () => {
       expect(isBlockedIp('::ffff:127.0.0.1')).toBe(true);
       expect(isBlockedIp('::ffff:10.0.0.5')).toBe(true);
       expect(isBlockedIp('::ffff:93.184.216.34')).toBe(false);
       expect(isBlockedIp('93.184.216.34')).toBe(false);
+      expect(isBlockedIp('2002:0808:0808::1')).toBe(true);
+      expect(isBlockedIp('100::abcd')).toBe(true);
+      expect(isBlockedIp('2001:db8::42')).toBe(true);
+      expect(isBlockedIp('64:ff9b::169.254.169.254')).toBe(true);
+      expect(isBlockedIp('64:ff9b::93.184.216.34')).toBe(false);
     });
   });
 
@@ -182,6 +204,81 @@ describe('BaseUrlGuard / SSRF protection', () => {
       } catch (err) {
         expectForbidden(err);
       }
+    });
+
+    it('returns noRedirectFetch when LLM_ALLOW_PRIVATE_BASE_URL=true and a pinning fetch when false', async () => {
+      const allowConfig = {
+        get: jest.fn().mockReturnValue(true),
+      } as unknown as ConfigService;
+      const allowGuard = new BaseUrlGuard(allowConfig);
+      expect(allowGuard.getFetch()).toBe(noRedirectFetch);
+
+      const strictConfig = {
+        get: jest.fn().mockReturnValue(false),
+      } as unknown as ConfigService;
+      const strictGuard = new BaseUrlGuard(strictConfig);
+      expect(strictGuard.getFetch()).not.toBe(noRedirectFetch);
+      await strictGuard.onModuleDestroy();
+    });
+  });
+
+  describe('connect-time DNS rebinding protection (createSsrfSafeLookup)', () => {
+    it('allows public single and all-records lookups', (done) => {
+      const mockLookup = jest.fn(
+        (
+          _host: string,
+          opts: dns.LookupOptions,
+          cb: (...args: unknown[]) => void,
+        ) => {
+          if (opts.all) {
+            cb(null, [{ address: '93.184.216.34', family: 4 }]);
+          } else {
+            cb(null, '93.184.216.34', 4);
+          }
+        },
+      ) as unknown as typeof dns.lookup;
+
+      const safeLookup = createSsrfSafeLookup(mockLookup);
+      safeLookup('openrouter.ai', { all: false }, (err, address, family) => {
+        expect(err).toBeNull();
+        expect(address).toBe('93.184.216.34');
+        expect(family).toBe(4);
+
+        safeLookup('openrouter.ai', { all: true }, (errAll, list) => {
+          expect(errAll).toBeNull();
+          expect(list).toEqual([{ address: '93.184.216.34', family: 4 }]);
+          done();
+        });
+      });
+    });
+
+    it('rejects private IP at connect time even if initial check passed (DNS rebinding)', (done) => {
+      const mockLookup = jest.fn(
+        (
+          _host: string,
+          opts: dns.LookupOptions,
+          cb: (...args: unknown[]) => void,
+        ) => {
+          if (opts.all) {
+            cb(null, [
+              { address: '93.184.216.34', family: 4 },
+              { address: '169.254.169.254', family: 4 },
+            ]);
+          } else {
+            cb(null, '127.0.0.1', 4);
+          }
+        },
+      ) as unknown as typeof dns.lookup;
+
+      const safeLookup = createSsrfSafeLookup(mockLookup);
+      safeLookup('rebind.evil', { all: false }, (err) => {
+        expectForbidden(err);
+
+        safeLookup('rebind.evil', { all: true }, (errAll) => {
+          expectForbidden(errAll);
+          done();
+        });
+      });
     });
   });
 });

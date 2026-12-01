@@ -84,11 +84,11 @@ describe('Auth & Habits (e2e)', () => {
     }
   });
 
-  it('GET /api/health is public and returns ok', async () => {
+  it('GET /api/health is public and returns ok with db up', async () => {
     await request(app.getHttpServer())
       .get('/api/health')
       .expect(200)
-      .expect({ status: 'ok' });
+      .expect({ status: 'ok', db: 'up' });
   });
 
   it('rejects protected routes without a bearer token with 401 UNAUTHORIZED', async () => {
@@ -109,7 +109,7 @@ describe('Auth & Habits (e2e)', () => {
     });
   });
 
-  it('POST /api/auth/register returns 400 VALIDATION_FAILED on invalid payload', async () => {
+  it('POST /api/auth/register returns 400 VALIDATION_FAILED on invalid payload or common password', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/auth/register')
       .send({ email: 'not-an-email', password: 'short', name: '' })
@@ -120,6 +120,19 @@ describe('Auth & Habits (e2e)', () => {
       code: 'VALIDATION_FAILED',
     });
     expect(typeof (res.body as { message: unknown }).message).toBe('string');
+
+    const commonPwRes = await request(app.getHttpServer())
+      .post('/api/auth/register')
+      .send({
+        email: `weak-${uniqueTag}@example.com`,
+        password: 'password',
+        name: 'Weak Pw',
+      })
+      .expect(400);
+    expect(commonPwRes.body).toMatchObject({
+      statusCode: 400,
+      code: 'VALIDATION_FAILED',
+    });
   });
 
   it('POST /api/auth/register creates user and returns tokens', async () => {
@@ -280,6 +293,54 @@ describe('Auth & Habits (e2e)', () => {
 
     const list = listRes.body as Array<{ id: string; title: string }>;
     expect(list.some((h) => h.id === createdHabitId)).toBe(true);
+
+    // Non-UUID :id returns 400 rather than Postgres 500
+    await request(app.getHttpServer())
+      .get('/api/habits/not-a-uuid')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(400);
+
+    // Blank habit title is rejected
+    await request(app.getHttpServer())
+      .post('/api/habits')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ title: '   ' })
+      .expect(400);
+
+    // PATCH can set isActive=false, set reminderTime/description, and clear them with null
+    const setRes = await request(app.getHttpServer())
+      .patch(`/api/habits/${createdHabitId}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        isActive: false,
+        description: 'Temp note',
+        reminderTime: '08:30',
+      })
+      .expect(200);
+    expect(setRes.body).toMatchObject({
+      id: createdHabitId,
+      isActive: false,
+      description: 'Temp note',
+    });
+    expect(
+      (setRes.body as { reminderTime: string | null }).reminderTime,
+    ).toBeTruthy();
+
+    const clearRes = await request(app.getHttpServer())
+      .patch(`/api/habits/${createdHabitId}`)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({
+        isActive: true,
+        description: null,
+        reminderTime: null,
+      })
+      .expect(200);
+    expect(clearRes.body).toMatchObject({
+      id: createdHabitId,
+      isActive: true,
+      description: null,
+      reminderTime: null,
+    });
   });
 
   it('POST /api/auth/logout is idempotent (204) and revokes the refresh token', async () => {

@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { requestTimingMiddleware } from './common/middleware/request-timing.middleware';
 import { createValidationPipe } from './common/pipes/validation.pipe';
@@ -14,6 +15,35 @@ async function bootstrap() {
   // the real client IP for auth throttling without trusting arbitrary headers.
   app.set('trust proxy', 'loopback');
 
+  const swaggerEnabled = configService.get<boolean>('SWAGGER_ENABLED') === true;
+  app.use(
+    helmet(
+      swaggerEnabled
+        ? {
+            contentSecurityPolicy: {
+              directives: {
+                ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+                'script-src': ["'self'", "'unsafe-inline'"],
+                'style-src': ["'self'", "'unsafe-inline'"],
+                'img-src': ["'self'", 'data:', 'https:'],
+              },
+            },
+          }
+        : undefined,
+    ),
+  );
+
+  const rawCorsOrigins = configService.get<string>('CORS_ORIGINS', '');
+  const corsOrigins = rawCorsOrigins
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter((origin) => origin.length > 0);
+  if (corsOrigins.length > 0) {
+    app.enableCors({ origin: corsOrigins, credentials: true });
+  }
+
+  app.enableShutdownHooks();
+
   if (configService.get<boolean>('PERF_LOG')) {
     app.use(requestTimingMiddleware);
   }
@@ -21,7 +51,7 @@ async function bootstrap() {
   app.setGlobalPrefix('api');
   app.useGlobalPipes(createValidationPipe());
 
-  if (configService.get<boolean>('SWAGGER_ENABLED') === true) {
+  if (swaggerEnabled) {
     const config = new DocumentBuilder()
       .setTitle('HabitPaw API')
       .setDescription('HabitPaw backend API')

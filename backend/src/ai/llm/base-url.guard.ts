@@ -1,7 +1,13 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as dns from 'node:dns';
 import * as net from 'node:net';
+import {
+  Agent,
+  fetch as undiciFetch,
+  type RequestInfo as UndiciRequestInfo,
+  type RequestInit as UndiciRequestInit,
+} from 'undici';
 import { ApiException } from '../../common/exceptions/api.exception';
 
 function forbidden(message: string): ApiException {
@@ -20,6 +26,27 @@ export const noRedirectFetch = (
   input: Parameters<typeof fetch>[0],
   init?: Parameters<typeof fetch>[1],
 ): Promise<Response> => fetch(input, { ...init, redirect: 'error' });
+
+/**
+ * Walks an error's `.cause` chain (e.g. `APIConnectionError` -> `TypeError` -> `ApiException`)
+ * to surface SSRF rejections thrown during `connect.lookup`.
+ */
+export function findCauseApiException(
+  error: unknown,
+): ApiException | undefined {
+  let current: unknown = error;
+  for (let depth = 0; depth < 6 && current; depth++) {
+    if (current instanceof ApiException) {
+      return current;
+    }
+    if (typeof current === 'object' && 'cause' in current) {
+      current = (current as { cause?: unknown }).cause;
+    } else {
+      break;
+    }
+  }
+  return undefined;
+}
 
 /** Returns true if an IPv4 dotted-quad belongs to any non-public / unsafe range. */
 export function isBlockedIpv4(ip: string): boolean {
@@ -136,7 +163,10 @@ export function isBlockedIpv6(ip: string): boolean {
     return isBlockedIpv4(ipv4FromHighLow(g[6], g[7]));
   }
 
-  // 64:ff9b::/96 (NAT64 well-known prefix embedding IPv4)
+  // 100::/64 (RFC 6666 discard-only)
+  if (g[0] === 0x0100 && g[1] === 0 && g[2] === 0 && g[3] === 0) return true;
+
+  // 64:ff9b::/96 (RFC 6052 NAT64 well-known prefix embedding IPv4)
   if (
     g[0] === 0x0064 &&
     g[1] === 0xff9b &&
@@ -147,6 +177,12 @@ export function isBlockedIpv6(ip: string): boolean {
   ) {
     return isBlockedIpv4(ipv4FromHighLow(g[6], g[7]));
   }
+
+  // 2001:db8::/32 (RFC 3849 documentation)
+  if (g[0] === 0x2001 && g[1] === 0x0db8) return true;
+
+  // 2002::/16 (RFC 3056 6to4, can encapsulate arbitrary IPv4)
+  if (g[0] === 0x2002) return true;
 
   // fc00::/7 (unique local address)
   if ((g[0] & 0xfe00) === 0xfc00) return true;
@@ -168,6 +204,75 @@ export function isBlockedIp(ip: string): boolean {
   if (version === 4) return isBlockedIpv4(unbracketed);
   if (version === 6) return isBlockedIpv6(unbracketed);
   return true;
+}
+
+/**
+ * Connect-time DNS lookup wrapper that re-validates every resolved IP against
+ * `isBlockedIp` right before TCP connection, defeating DNS rebinding (TOCTOU).
+ */
+export function createSsrfSafeLookup(
+  lookupFn: typeof dns.lookup = dns.lookup,
+): net.LookupFunction {
+  return (hostname, options, callback) => {
+    lookupFn(hostname, options, (err, address, family) => {
+      if (err) {
+        (callback as (err: NodeJS.ErrnoException | null) => void)(err);
+        return;
+      }
+
+      if (Array.isArray(address)) {
+        for (const entry of address) {
+          if (isBlockedIp(entry.address)) {
+            (callback as (err: NodeJS.ErrnoException | null) => void)(
+              forbidden('Base URL resolves to a forbidden IP address'),
+            );
+            return;
+          }
+        }
+        callback(null, address);
+        return;
+      }
+
+      if (typeof address !== 'string' || isBlockedIp(address)) {
+        (callback as (err: NodeJS.ErrnoException | null) => void)(
+          forbidden('Base URL resolves to a forbidden IP address'),
+        );
+        return;
+      }
+
+      callback(null, address, family);
+    });
+  };
+}
+
+export function createSafeFetch(
+  allowPrivateBaseUrl: boolean,
+  lookupFn: typeof dns.lookup = dns.lookup,
+): { fetch: typeof fetch; close: () => Promise<void> } {
+  if (allowPrivateBaseUrl) {
+    return {
+      fetch: noRedirectFetch,
+      close: () => Promise.resolve(),
+    };
+  }
+
+  const dispatcher = new Agent({
+    connect: {
+      lookup: createSsrfSafeLookup(lookupFn),
+    },
+  });
+
+  const safeFetch: typeof fetch = (input, init) =>
+    undiciFetch(input as UndiciRequestInfo, {
+      ...(init as UndiciRequestInit),
+      dispatcher,
+      redirect: 'error',
+    }) as unknown as Promise<Response>;
+
+  return {
+    fetch: safeFetch,
+    close: () => dispatcher.close(),
+  };
 }
 
 function hasRawUserinfo(rawUrl: string): boolean {
@@ -254,7 +359,13 @@ export async function assertSafeBaseUrl(
 }
 
 @Injectable()
-export class BaseUrlGuard {
+export class BaseUrlGuard implements OnModuleDestroy {
+  private safeFetchHandle: {
+    allowPrivate: boolean;
+    fetch: typeof fetch;
+    close: () => Promise<void>;
+  } | null = null;
+
   constructor(private readonly config: ConfigService) {}
 
   async assertSafe(rawUrl: string): Promise<string> {
@@ -263,5 +374,30 @@ export class BaseUrlGuard {
       false,
     );
     return assertSafeBaseUrl(rawUrl, allowPrivate);
+  }
+
+  getFetch(): typeof fetch {
+    const allowPrivate = this.config.get<boolean>(
+      'LLM_ALLOW_PRIVATE_BASE_URL',
+      false,
+    );
+    if (
+      !this.safeFetchHandle ||
+      this.safeFetchHandle.allowPrivate !== allowPrivate
+    ) {
+      if (this.safeFetchHandle) {
+        void this.safeFetchHandle.close();
+      }
+      const created = createSafeFetch(allowPrivate);
+      this.safeFetchHandle = { allowPrivate, ...created };
+    }
+    return this.safeFetchHandle.fetch;
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.safeFetchHandle) {
+      await this.safeFetchHandle.close();
+      this.safeFetchHandle = null;
+    }
   }
 }

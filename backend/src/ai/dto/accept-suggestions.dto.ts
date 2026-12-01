@@ -6,6 +6,7 @@ import {
   IsInt,
   Min,
 } from 'class-validator';
+import { MAX_SUGGESTIONS } from '../ai.constants';
 
 export class AcceptSuggestionsDto {
   @ApiProperty({
@@ -16,7 +17,7 @@ export class AcceptSuggestionsDto {
   })
   @IsArray()
   @ArrayNotEmpty()
-  @ArrayMaxSize(10)
+  @ArrayMaxSize(MAX_SUGGESTIONS)
   @IsInt({ each: true })
   @Min(0, { each: true })
   indexes: number[];

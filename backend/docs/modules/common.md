@@ -13,7 +13,12 @@
 | `decorators/public.decorator.ts` | `@Public()` — exempts a route/controller from the global `JwtAuthGuard` |
 | `decorators/current-user.decorator.ts` | `@CurrentUser()` — reads `request.user` typed as `AuthenticatedUser` |
 | `interfaces/authenticated-user.interface.ts` | `AuthenticatedUser { id: string; email: string }` (`id` = `Profile.id`) |
-| `health/health.controller.ts` | `GET /api/health` → `{ status: 'ok' }` (`@Public()`, no DB query) |
+| `health/health.controller.ts` | `GET /api/health` → `SELECT 1` (≤2 s timeout): `{ status: 'ok', db: 'up' }` (200) or `{ status: 'error', db: 'down' }` (503). `@Public()` and `@SkipThrottle()` |
+
+## Bootstrap & Global Throttling
+
+- `main.ts` enables `helmet()` (with Swagger UI CSP allowances only when `SWAGGER_ENABLED=true`), optional `CORS_ORIGINS` allowlist, `trust proxy` (`loopback`), and `app.enableShutdownHooks()`.
+- `AppModule` applies a global `ThrottlerGuard` (120 requests/min/IP); `/api/health` is excluded via `@SkipThrottle()`.
 
 ## Usage pattern
 

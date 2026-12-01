@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import Anthropic, { RetryableError } from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { ApiException } from '../../common/exceptions/api.exception';
+import { BaseUrlGuard, findCauseApiException } from './base-url.guard';
 import type {
   GenerateJsonInput,
   GenerateJsonResult,
@@ -15,11 +16,15 @@ export class AnthropicProvider implements LlmProvider {
   readonly name = 'anthropic' as const;
   private readonly logger = new Logger(AnthropicProvider.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(
+    private readonly config: ConfigService,
+    private readonly baseUrlGuard: BaseUrlGuard,
+  ) {}
 
   protected createClient(cfg: LlmCallConfig): Anthropic {
     return new Anthropic({
       apiKey: cfg.apiKey,
+      fetch: this.baseUrlGuard.getFetch(),
       timeout: cfg.timeoutMs,
       maxRetries: 1,
     });
@@ -114,6 +119,8 @@ export class AnthropicProvider implements LlmProvider {
 
   private mapError(error: unknown, model: string): ApiException {
     if (error instanceof ApiException) return error;
+    const causeApiException = findCauseApiException(error);
+    if (causeApiException) return causeApiException;
 
     // Most specific SDK error classes first — never string-match error messages.
     if (

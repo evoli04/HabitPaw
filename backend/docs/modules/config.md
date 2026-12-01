@@ -13,14 +13,15 @@
 | `PORT` | `number().integer().min(1).max(65535).default(3000)` |
 | `DATABASE_URL` | `string().required()` |
 | `JWT_SECRET` | `string().min(32).required()` |
-| `JWT_ACCESS_TTL` | `string().default('15m')` |
+| `JWT_ACCESS_TTL` | `string().pattern(/^\d+[smhd]$/).default('15m')` |
 | `JWT_REFRESH_TTL_DAYS` | `number().integer().min(1).default(30)` |
 | `AUTH_THROTTLE_LIMIT` | `number().integer().min(1).default(10)` |
 | `AUTH_THROTTLE_TTL_MS` | `number().integer().min(1000).default(60000)` |
 | `AI_THROTTLE_LIMIT` | `number().integer().min(1).default(5)` |
 | `AI_THROTTLE_TTL_MS` | `number().integer().min(1000).default(3600000)` |
 | `LLM_TIMEOUT_MS` | `number().integer().min(1000).default(35000)` |
-| `LLM_ALLOW_PRIVATE_BASE_URL` | `bool().default(false)` |
+| `LLM_ALLOW_PRIVATE_BASE_URL` | `bool().default(false)` (`false` enforced when `NODE_ENV=production`) |
+| `CORS_ORIGINS` | `string().allow('').optional()` (comma-separated allowlist; disabled when empty) |
 | `SWAGGER_ENABLED` | `bool().default(false)` |
 | `PERF_LOG` | `bool().default(false)` |
 

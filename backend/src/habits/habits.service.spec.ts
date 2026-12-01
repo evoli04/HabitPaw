@@ -312,3 +312,59 @@ describe('HabitsService.getStreak', () => {
     });
   });
 });
+
+describe('HabitsService.update', () => {
+  let service: HabitsService;
+  const update = jest.fn();
+
+  beforeEach(async () => {
+    update.mockReset();
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        HabitsService,
+        { provide: PrismaService, useValue: { habit: { update } } },
+        { provide: CoinsService, useValue: {} },
+      ],
+    }).compile();
+    service = moduleRef.get(HabitsService);
+  });
+
+  it('updates isActive and clears reminderTime and description when null is sent', async () => {
+    update.mockResolvedValue({ id: HABIT_ID, isActive: false });
+
+    await service.update(USER_ID, HABIT_ID, {
+      isActive: false,
+      description: null,
+      reminderTime: null,
+    });
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: HABIT_ID, userId: USER_ID },
+      data: {
+        title: undefined,
+        description: null,
+        frequency: undefined,
+        reminderTime: null,
+        isActive: false,
+      },
+    });
+  });
+
+  it('leaves reminderTime and description untouched when omitted', async () => {
+    update.mockResolvedValue({ id: HABIT_ID, title: 'Updated' });
+
+    await service.update(USER_ID, HABIT_ID, { title: 'Updated' });
+
+    expect(update).toHaveBeenCalledWith({
+      where: { id: HABIT_ID, userId: USER_ID },
+      data: {
+        title: 'Updated',
+        description: undefined,
+        frequency: undefined,
+        reminderTime: undefined,
+        isActive: undefined,
+      },
+    });
+  });
+});

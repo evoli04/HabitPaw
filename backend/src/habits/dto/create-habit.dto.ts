@@ -1,16 +1,22 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 import { HabitFrequency } from '@prisma/client';
 
 export class CreateHabitDto {
-  @ApiProperty({ maxLength: 100, example: 'Drink water' })
+  @ApiProperty({ minLength: 1, maxLength: 100, example: 'Drink water' })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
+  @MinLength(1)
   @MaxLength(100)
   title: string;
 

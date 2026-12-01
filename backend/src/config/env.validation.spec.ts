@@ -1,0 +1,75 @@
+import { envValidationSchema } from './env.validation';
+
+const BASE_ENV = {
+  NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://habitpaw:secret@127.0.0.1:5432/habitpaw',
+  JWT_SECRET: 'a'.repeat(32),
+};
+
+describe('envValidationSchema', () => {
+  it('accepts valid production configuration with defaults', () => {
+    const result = envValidationSchema.validate(BASE_ENV) as {
+      error?: Error;
+      value: Record<string, unknown>;
+    };
+    expect(result.error).toBeUndefined();
+    expect(result.value).toMatchObject({
+      NODE_ENV: 'production',
+      JWT_ACCESS_TTL: '15m',
+      LLM_ALLOW_PRIVATE_BASE_URL: false,
+    });
+  });
+
+  it('rejects LLM_ALLOW_PRIVATE_BASE_URL=true when NODE_ENV=production', () => {
+    const result = envValidationSchema.validate({
+      ...BASE_ENV,
+      LLM_ALLOW_PRIVATE_BASE_URL: true,
+    });
+    expect(result.error).toBeDefined();
+    expect(result.error?.message).toContain('LLM_ALLOW_PRIVATE_BASE_URL');
+  });
+
+  it('allows LLM_ALLOW_PRIVATE_BASE_URL=true in development', () => {
+    const result = envValidationSchema.validate({
+      ...BASE_ENV,
+      NODE_ENV: 'development',
+      LLM_ALLOW_PRIVATE_BASE_URL: true,
+    }) as { error?: Error; value: { LLM_ALLOW_PRIVATE_BASE_URL: boolean } };
+    expect(result.error).toBeUndefined();
+    expect(result.value.LLM_ALLOW_PRIVATE_BASE_URL).toBe(true);
+  });
+
+  it.each(['900', '15x', 'm15', '0', '-5m', ''])(
+    'rejects invalid JWT_ACCESS_TTL format: %s',
+    (ttl) => {
+      const { error } = envValidationSchema.validate({
+        ...BASE_ENV,
+        JWT_ACCESS_TTL: ttl,
+      });
+      expect(error).toBeDefined();
+    },
+  );
+
+  it.each(['30s', '15m', '2h', '7d'])(
+    'accepts valid JWT_ACCESS_TTL format: %s',
+    (ttl) => {
+      const { error } = envValidationSchema.validate({
+        ...BASE_ENV,
+        JWT_ACCESS_TTL: ttl,
+      });
+      expect(error).toBeUndefined();
+    },
+  );
+
+  it('accepts optional CORS_ORIGINS string including empty', () => {
+    expect(
+      envValidationSchema.validate({ ...BASE_ENV, CORS_ORIGINS: '' }).error,
+    ).toBeUndefined();
+    expect(
+      envValidationSchema.validate({
+        ...BASE_ENV,
+        CORS_ORIGINS: 'https://app.example.com,https://admin.example.com',
+      }).error,
+    ).toBeUndefined();
+  });
+});
