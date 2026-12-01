@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hesap Silme — HabitPaw</title>
+  <meta name="description" content="HabitPaw hesabınızı ve tüm ilişkili verilerinizi kalıcı olarak silmek için resmi web sayfası.">
+  <meta name="theme-color" content="#6C5CE7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1120" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://habitpaw.app/delete-account.html">
+  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:title" content="Hesap Silme — HabitPaw">
+  <meta property="og:description" content="HabitPaw hesabınızı kalıcı olarak silin veya uygulama içi silme adımlarını görüntüleyin.">
+  <meta property="og:url" content="https://habitpaw.app/delete-account.html">
+  <meta property="og:image" content="https://habitpaw.app/assets/og.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#icerik">İçeriğe atla</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/favicon.png" alt="" width="34" height="34">
+        <span>HabitPaw</span>
+      </a>
+      <nav aria-label="Ana gezinme">
+        <ul class="nav-links">
+          <li><a href="index.html">Ana Sayfa</a></li>
+          <li><a href="privacy.html">Gizlilik</a></li>
+          <li><a href="terms.html">Koşullar</a></li>
+          <li><a href="delete-account.html" aria-current="page">Hesap Silme</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="page-hero">
+    <div class="container">
+      <h1>HabitPaw Hesap Silme</h1>
+      <p>Hesabınızı ve ilişkili tüm verilerinizi kalıcı olarak silin.</p>
+    </div>
+  </section>
+
+  <main id="icerik" class="container prose">
+    <h2>1. Uygulama İçinden Silme</h2>
+    <p>
+      HabitPaw mobil uygulaması yüklüyse hesabınızı doğrudan uygulama içinden <strong>Profil → Hesabı Sil</strong> adımlarını izleyerek silebilirsiniz.
+    </p>
+
+    <h2>2. Web Üzerinden Hesap Silme</h2>
+    <p>
+      Uygulamaya erişemiyorsanız aşağıdaki formu kullanarak kimliğinizi doğrulayıp hesabınızı doğrudan silebilirsiniz.
+    </p>
+
+    <div class="callout callout-warning" role="note">
+      <p><strong>Uyarı — Bu işlem geri alınamaz:</strong> Hesabınızı sildiğinizde aşağıdaki tüm veriler canlı sistemden kalıcı olarak kaldırılır ve kurtarılamaz:</p>
+      <ul>
+        <li>Hesap profiliniz (e-posta adresi, görünen ad, parola özeti)</li>
+        <li>Tüm alışkanlıklarınız ve günlük tamamlama kayıtlarınız</li>
+        <li>Sanal kediniz Paw, coin bakiyeniz, coin işlem geçmişiniz ve mağaza aksesuarlarınız</li>
+        <li>Yapay zekâ öneri geçmişiniz</li>
+        <li>Tüm aktif oturum ve yenileme belirteçleriniz</li>
+      </ul>
+      <p>Veritabanı felaket kurtarma yedeklerindeki kopyalar ise en fazla <strong>14 gün</strong> içinde otomatik olarak silinir.</p>
+    </div>
+
+    <form id="delete-account-form" class="form-card" novalidate>
+      <div class="field">
+        <label for="email">E-posta adresi</label>
+        <input id="email" name="email" type="email" required autocomplete="email" placeholder="ornek@eposta.com">
+      </div>
+      <div class="field">
+        <label for="password">Parola</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password" minlength="8" placeholder="Mevcut parolanız">
+      </div>
+      <div class="checkbox-row">
+        <input id="confirm-delete" name="confirm" type="checkbox" required>
+        <label for="confirm-delete">Hesabımın ve yukarıda listelenen tüm verilerimin kalıcı olarak silineceğini, bu işlemin geri alınamayacağını onaylıyorum.</label>
+      </div>
+      <button id="submit-btn" class="btn btn-danger" type="submit">Hesabımı Kalıcı Olarak Sil</button>
+      <div id="status-box" class="status-box" role="alert" aria-live="polite" hidden></div>
+    </form>
+
+    <h2>3. Uygulamayı Yükleyemiyorsanız veya Sorun Yaşıyorsanız</h2>
+    <p>
+      Parolanızı unuttuysanız veya web formunu kullanamıyorsanız, hesabınıza kayıtlı e-posta adresinizden <a href="mailto:destek@habitpaw.app?subject=HabitPaw%20Hesap%20Silme%20Talebi">destek@habitpaw.app</a> adresine hesap silme talebi gönderebilirsiniz. Kimlik doğrulamasının ardından talebiniz işleme alınır.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>© 2026 HabitPaw. Küçük alışkanlıklar, büyük değişimler.</p>
+      <ul class="footer-links">
+        <li><a href="privacy.html">Gizlilik Politikası</a></li>
+        <li><a href="terms.html">Kullanım Koşulları</a></li>
+        <li><a href="delete-account.html">Hesap Silme</a></li>
+        <li><a href="mailto:destek@habitpaw.app">destek@habitpaw.app</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script src="delete-account.js" defer></script>
+</body>
+</html>

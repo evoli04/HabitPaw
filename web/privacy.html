@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gizlilik Politikası ve KVKK Aydınlatma Metni — HabitPaw</title>
+  <meta name="description" content="HabitPaw Gizlilik Politikası ve 6698 sayılı KVKK kapsamında kişisel verilerin işlenmesine ilişkin aydınlatma metni.">
+  <meta name="theme-color" content="#6C5CE7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F1120" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://habitpaw.app/privacy.html">
+  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="tr_TR">
+  <meta property="og:title" content="Gizlilik Politikası ve KVKK Aydınlatma Metni — HabitPaw">
+  <meta property="og:description" content="HabitPaw'ın hangi verileri işlediği, BYOK yapay zekâ anahtarının nasıl korunduğu ve KVKK m.11 haklarınız.">
+  <meta property="og:url" content="https://habitpaw.app/privacy.html">
+  <meta property="og:image" content="https://habitpaw.app/assets/og.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#icerik">İçeriğe atla</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/favicon.png" alt="" width="34" height="34">
+        <span>HabitPaw</span>
+      </a>
+      <nav aria-label="Ana gezinme">
+        <ul class="nav-links">
+          <li><a href="index.html">Ana Sayfa</a></li>
+          <li><a href="privacy.html" aria-current="page">Gizlilik</a></li>
+          <li><a href="terms.html">Koşullar</a></li>
+          <li><a href="delete-account.html">Hesap Silme</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <section class="page-hero">
+    <div class="container">
+      <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
+      <p>Yürürlük tarihi: 1 Aralık 2026</p>
+    </div>
+  </section>
+
+  <main id="icerik" class="container prose">
+    <!-- LANSMAN ÖNCESİ: veri sorumlusunun resmi adı/unvanı ve adresi yazılmalı -->
+    <div class="callout">
+      <p><strong>Kısa özet:</strong> HabitPaw reklam göstermez, üçüncü taraf analitik veya davranışsal izleyici kullanmaz ve kişisel verilerinizi satmaz. Yapay zekâ API anahtarınız (BYOK) yalnızca telefonunuzda saklanır.</p>
+    </div>
+
+    <h2>1. Veri Sorumlusu</h2>
+    <p>
+      6698 sayılı Kişisel Verilerin Korunması Kanunu (“KVKK”) uyarınca kişisel verileriniz, veri sorumlusu sıfatıyla <strong>HabitPaw geliştirici ekibi</strong> tarafından aşağıda açıklanan kapsamda işlenmektedir. Sorularınız ve talepleriniz için bizimle <a href="mailto:destek@habitpaw.app">destek@habitpaw.app</a> adresinden iletişime geçebilirsiniz.
+    </p>
+
+    <h2>2. İşlenen Kişisel Veriler</h2>
+    <p>Uygulamayı kullanmanız sırasında yalnızca hizmetin çalışması için gerekli şu veriler işlenir:</p>
+    <ul>
+      <li><strong>Hesap ve kimlik bilgileri:</strong> E-posta adresi, isteğe bağlı görünen ad ve parolanızın <code>scrypt</code> algoritması ile türetilmiş tek yönlü özeti (parolanın kendisi hiçbir zaman açık metin olarak saklanmaz).</li>
+      <li><strong>Alışkanlık ve tamamlama verileri:</strong> Oluşturduğunuz alışkanlıkların başlığı, açıklaması, sıklık ayarı (günlük, hafta içi, hafta sonu), hatırlatma saati, aktiflik durumu ve günlük tamamlama tarihleri.</li>
+      <li><strong>Sanal kedi, coin ve mağaza kayıtları:</strong> Sanal kedinizin adı (varsayılan olarak Paw), oyun içi coin bakiyeniz, coin işlem geçmişiniz ve kilidini açtığınız/kuşandığınız aksesuar kayıtları.</li>
+      <li><strong>Yapay zekâ öneri geçmişi:</strong> Öneri özelliğini kullandığınızda girdiğiniz hedef metni, öneri üretiminde kullanılan özet bağlam, üretilen öneriler ve kullanılan model adı.</li>
+      <li><strong>Oturum ve güvenlik kayıtları:</strong> Oturum yenileme belirteci (refresh token) özetleri, son kullanma tarihleri ile hız sınırlama ve kötüye kullanım önleme amacıyla işlenen IP adresi ve temel istek kayıtları.</li>
+    </ul>
+
+    <h2>3. Yapay Zekâ Anahtarınız (BYOK) Nasıl İşlenir?</h2>
+    <p>
+      HabitPaw “Kendi Anahtarını Getir” (BYOK) mimarisiyle çalışır. Google Gemini, OpenAI, Anthropic Claude veya OpenAI uyumlu özel uç nokta için girdiğiniz API anahtarı <strong>yalnızca mobil cihazınızın güvenli deposunda</strong> (<code>expo-secure-store</code>) saklanır.
+    </p>
+    <p>
+      Uygulama içinden yapay zekâ önerisi istediğinizde veya bağlantı testi yaptığınızda, API anahtarınız isteği seçtiğiniz yapay zekâ sağlayıcısına iletmek amacıyla sunucumuz üzerinden geçirilir; ancak sunucu veritabanına <strong>kaydedilmez</strong>, kalıcı olarak <strong>tutulmaz</strong> ve hata/erişim loglarına <strong>yazılmaz</strong>.
+    </p>
+
+    <h2>4. İşleme Amaçları ve KVKK m.5 Hukuki Sebepleri</h2>
+    <ul>
+      <li><strong>Sözleşmenin kurulması ve ifası (KVKK m.5/2-c):</strong> Üyelik hesabının oluşturulması, giriş/oturum yönetimi, parola sıfırlama kodunun iletilmesi, alışkanlık takibi, coin ve mağaza işlemlerinin yürütülmesi ve talep ettiğiniz yapay zekâ önerilerinin üretilmesi.</li>
+      <li><strong>Hukuki yükümlülüklerin yerine getirilmesi (KVKK m.5/2-ç):</strong> Yasal taleplerin ve mevzuattan doğan yükümlülüklerin karşılanması.</li>
+      <li><strong>Meşru menfaat (KVKK m.5/2-f):</strong> Yetkisiz erişimlerin, kaba kuvvet denemelerinin ve sistem kötüye kullanımının hız sınırlama (rate limiting) ve güvenlik kayıtları ile önlenmesi.</li>
+    </ul>
+
+    <h2>5. Üçüncü Taraflarla Paylaşım ve Aktarım</h2>
+    <p>Kişisel verileriniz reklam ağlarına, veri simsarlarına veya üçüncü taraf analitik servislerine aktarılmaz ve satılmaz. Verileriniz yalnızca aşağıdaki kapsamda sınırlı hizmet sağlayıcılarla paylaşılır:</p>
+    <ul>
+      <li><strong>Seçtiğiniz yapay zekâ sağlayıcısı:</strong> Yalnızca siz yapay zekâ önerisi talep ettiğinizde, hedefiniz ve özet alışkanlık bağlamınız seçtiğiniz sağlayıcıya (Gemini, OpenAI, Anthropic veya belirttiğiniz OpenAI uyumlu uç noktaya) iletilir.</li>
+      <li><strong>Barındırma ve altyapı sağlayıcısı:</strong> Uygulama sunucusu ve veritabanı altyapısının çalıştırıldığı barındırma hizmeti.</li>
+      <li><strong>E-posta gönderim sağlayıcısı:</strong> Yalnızca “Parolamı unuttum” özelliğini kullandığınızda tek kullanımlık 6 haneli doğrulama kodunu e-posta adresinize iletmek için kullanılır.</li>
+    </ul>
+
+    <h2>6. Saklama Süresi</h2>
+    <p>
+      Hesabınız ve ilişkili verileriniz, siz hesabınızı silene kadar saklanır. Hesabınızı sildiğinizde profiliniz ve ona bağlı tüm kayıtlar canlı veritabanından kalıcı olarak kaldırılır. Sistem felaket kurtarma yedeklerindeki kopyalar en fazla <strong>14 gün</strong> boyunca korunur ve bu sürenin sonunda otomatik olarak silinir.
+    </p>
+
+    <h2>7. Verilerinizi Dışa Aktarma ve Hesabınızı Silme</h2>
+    <ul>
+      <li><strong>Veri dışa aktarma:</strong> Uygulama içinden (Profil / Ayarlar üzerinden veya <code>GET /api/auth/me/export</code> uç noktası aracılığıyla) profilinizi, alışkanlıklarınızı, tamamlamalarınızı, coin işlemlerinizi, mağaza satın alımlarınızı ve yapay zekâ öneri geçmişinizi JSON biçiminde indirebilirsiniz (parola özeti ve oturum belirteçleri hariç tutulur).</li>
+      <li><strong>Hesap silme:</strong> Uygulama içinde <strong>Profil → Hesabı Sil</strong> yolunu kullanabilir veya tarayıcınızdan doğrudan <a href="delete-account.html">Hesap Silme sayfası</a> üzerinden hesabınızı kalıcı olarak silebilirsiniz.</li>
+    </ul>
+
+    <h2>8. KVKK m.11 Kapsamındaki Haklarınız</h2>
+    <p>KVKK'nın 11. maddesi uyarınca veri sorumlusuna başvurarak;</p>
+    <ul>
+      <li>Kişisel verilerinizin işlenip işlenmediğini öğrenme ve işlenmişse buna ilişkin bilgi talep etme,</li>
+      <li>İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,</li>
+      <li>Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,</li>
+      <li>Eksik veya yanlış işlenmiş olması hâlinde düzeltilmesini isteme,</li>
+      <li>KVKK'nın 7. maddesinde öngörülen şartlar çerçevesinde silinmesini veya yok edilmesini isteme,</li>
+      <li>Düzeltme ve silme işlemlerinin aktarıldığı üçüncü kişilere bildirilmesini isteme,</li>
+      <li>Kanuna aykırı işleme nedeniyle zarara uğramanız hâlinde zararın giderilmesini talep etme</li>
+    </ul>
+    <p>haklarına sahipsiniz. Başvurularınızı <a href="mailto:destek@habitpaw.app">destek@habitpaw.app</a> adresine iletebilirsiniz.</p>
+
+    <h2>9. Değişiklikler</h2>
+    <p>
+      Bu gizlilik politikası gerektiğinde güncellenebilir. Güncel sürüm her zaman bu sayfada yürürlük tarihiyle birlikte yayımlanır.
+    </p>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>© 2026 HabitPaw. Küçük alışkanlıklar, büyük değişimler.</p>
+      <ul class="footer-links">
+        <li><a href="privacy.html">Gizlilik Politikası</a></li>
+        <li><a href="terms.html">Kullanım Koşulları</a></li>
+        <li><a href="delete-account.html">Hesap Silme</a></li>
+        <li><a href="mailto:destek@habitpaw.app">destek@habitpaw.app</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
