@@ -1,4 +1,5 @@
 export const ROUTES = {
+  ONBOARDING: 'Onboarding',
   WELCOME: 'Welcome',
   LOGIN: 'Login',
   REGISTER: 'Register',

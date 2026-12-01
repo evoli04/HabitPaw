@@ -1,6 +1,7 @@
 import { apiRequest, bumpAuthEpoch } from './apiClient';
 import { emitSessionChange, emitTokensUpdated } from './authEvents';
 import { cancelAllHabitReminders } from './notificationService';
+import { clearPersistedQueryCache } from '../components/system/queryPersistence';
 import { clearLlmConfig, clearTokens, setCachedUser, setTokens } from './secureStorage';
 
 export async function updateProfile({ displayName }) {
@@ -41,6 +42,7 @@ export async function deleteAccount(password) {
   });
   bumpAuthEpoch();
   await cancelAllHabitReminders().catch(() => undefined);
+  await clearPersistedQueryCache().catch(() => undefined);
   await clearTokens();
   await clearLlmConfig();
   emitSessionChange(null);

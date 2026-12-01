@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { clearPersistedQueryCache } from '../components/system/queryPersistence';
 import { apiConfigError } from '../services/apiClient';
 import { subscribeAuthState } from '../services/authEvents';
 import * as authService from '../services/authService';
@@ -17,6 +18,9 @@ export function AuthProvider({ children }) {
       const nextUserId = nextSession?.user?.id ?? null;
       if (!nextSession || activeUserIdRef.current !== nextUserId) {
         queryClient.clear();
+        if (!nextSession) {
+          clearPersistedQueryCache().catch(() => undefined);
+        }
         activeUserIdRef.current = nextUserId;
       }
       setSession(nextSession);
