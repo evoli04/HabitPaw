@@ -18,7 +18,7 @@
 
 ## Bootstrap & Global Throttling
 
-- `main.ts` enables `helmet()` (with Swagger UI CSP allowances only when `SWAGGER_ENABLED=true`), optional `CORS_ORIGINS` allowlist, `trust proxy` (`loopback`), and `app.enableShutdownHooks()`.
+- `main.ts` delegates HTTP setup to `configureApp()` in `src/app.setup.ts`: enables `helmet()` (with Swagger UI CSP allowances only when `SWAGGER_ENABLED=true`), optional `CORS_ORIGINS` allowlist (`methods: GET,POST,PATCH,PUT,DELETE,OPTIONS`, `allowedHeaders: Content-Type,Authorization,X-Timezone`, `credentials: false`), `trust proxy` (`loopback`), and `app.enableShutdownHooks()`.
 - `AppModule` holds the ONLY `ThrottlerModule` registration (it is global; a second `forRoot*` call silently overrides the first and previously limited every route to the AI limits). It defines two named throttlers: `default` (120 requests/min/IP, enforced app-wide by the global `AppThrottlerGuard`) and `ai` (`AI_THROTTLE_LIMIT` per `AI_THROTTLE_TTL_MS`, enforced only by `AiThrottlerGuard` on the AI endpoints; `AppThrottlerGuard` skips it). `/api/health` and `/api/app-config` are excluded via `@SkipThrottle()`.
 
 ## Usage pattern

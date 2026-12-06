@@ -6,7 +6,7 @@ MOBILE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 if [[ -z "${API_URL:-}" ]]; then
   echo "Hata: API_URL ortam degiskeni zorunludur." >&2
-  echo "Kullanim: API_URL=https://habitpaw.app/api bash mobile/scripts/build-android-release.sh" >&2
+  echo "Kullanim: API_URL=https://habitpaw.harmony.engineer/api bash mobile/scripts/build-android-release.sh" >&2
   exit 1
 fi
 

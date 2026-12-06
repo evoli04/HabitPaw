@@ -16,7 +16,7 @@ describe('AppConfigService', () => {
     expect(service.getConfig()).toEqual({
       minSupportedVersion: '1.0.0',
       latestVersion: '1.0.0',
-      updateUrl: 'https://habitpaw.app/#indir',
+      updateUrl: 'https://semi-bicer.github.io/HabitPaw/#indir',
       maintenance: false,
       maintenanceMessage: null,
     });
@@ -27,7 +27,7 @@ describe('AppConfigService', () => {
       createMockConfig({
         MIN_APP_VERSION: '1.2.0',
         LATEST_APP_VERSION: '1.5.3',
-        APP_UPDATE_URL: 'https://habitpaw.app/download',
+        APP_UPDATE_URL: 'https://semi-bicer.github.io/HabitPaw/download',
         MAINTENANCE_MODE: true,
         MAINTENANCE_MESSAGE: '  Planlı bakım çalışması sürüyor.  ',
       }),
@@ -36,7 +36,7 @@ describe('AppConfigService', () => {
     expect(service.getConfig()).toEqual({
       minSupportedVersion: '1.2.0',
       latestVersion: '1.5.3',
-      updateUrl: 'https://habitpaw.app/download',
+      updateUrl: 'https://semi-bicer.github.io/HabitPaw/download',
       maintenance: true,
       maintenanceMessage: 'Planlı bakım çalışması sürüyor.',
     });

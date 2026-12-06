@@ -14,7 +14,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://habitpaw.app/api"
+        "EXPO_PUBLIC_API_BASE_URL": "https://habitpaw.harmony.engineer/api"
       }
     },
     "production": {
@@ -23,7 +23,7 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://habitpaw.app/api"
+        "EXPO_PUBLIC_API_BASE_URL": "https://habitpaw.harmony.engineer/api"
       }
     }
   },

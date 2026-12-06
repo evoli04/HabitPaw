@@ -34,7 +34,7 @@
 | `LOG_FORMAT` | `string().valid('text','json').default('text')` |
 | `MIN_APP_VERSION` | `string().pattern(/^\d+\.\d+\.\d+$/).default('1.0.0')` |
 | `LATEST_APP_VERSION` | `string().pattern(/^\d+\.\d+\.\d+$/).default('1.0.0')` |
-| `APP_UPDATE_URL` | `string().uri({ scheme: ['http', 'https'] }).default('https://habitpaw.app/#indir')` |
+| `APP_UPDATE_URL` | `string().uri({ scheme: ['http', 'https'] }).default('https://semi-bicer.github.io/HabitPaw/#indir')` |
 | `MAINTENANCE_MODE` | `bool().default(false)` |
 | `MAINTENANCE_MESSAGE` | `string().allow('').optional()` |
 

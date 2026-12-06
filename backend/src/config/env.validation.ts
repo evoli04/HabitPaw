@@ -48,7 +48,7 @@ export const envValidationSchema = Joi.object({
     .default('1.0.0'),
   APP_UPDATE_URL: Joi.string()
     .uri({ scheme: ['http', 'https'] })
-    .default('https://habitpaw.app/#indir'),
+    .default('https://semi-bicer.github.io/HabitPaw/#indir'),
   MAINTENANCE_MODE: Joi.bool().default(false),
   MAINTENANCE_MESSAGE: Joi.string().allow('').optional(),
 });

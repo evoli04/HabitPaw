@@ -7,7 +7,7 @@ export class AppConfigResponseDto {
   @ApiProperty({ example: '1.0.0' })
   latestVersion: string;
 
-  @ApiProperty({ example: 'https://habitpaw.app/#indir' })
+  @ApiProperty({ example: 'https://semi-bicer.github.io/HabitPaw/#indir' })
   updateUrl: string;
 
   @ApiProperty({ example: false })

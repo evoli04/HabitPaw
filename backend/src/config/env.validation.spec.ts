@@ -131,7 +131,7 @@ describe('envValidationSchema', () => {
     expect(defaults.value).toMatchObject({
       MIN_APP_VERSION: '1.0.0',
       LATEST_APP_VERSION: '1.0.0',
-      APP_UPDATE_URL: 'https://habitpaw.app/#indir',
+      APP_UPDATE_URL: 'https://semi-bicer.github.io/HabitPaw/#indir',
       MAINTENANCE_MODE: false,
     });
 
@@ -139,7 +139,7 @@ describe('envValidationSchema', () => {
       ...BASE_ENV,
       MIN_APP_VERSION: '1.2.3',
       LATEST_APP_VERSION: '2.0.0',
-      APP_UPDATE_URL: 'https://habitpaw.app/indir',
+      APP_UPDATE_URL: 'https://semi-bicer.github.io/HabitPaw/indir',
       MAINTENANCE_MODE: true,
       MAINTENANCE_MESSAGE: 'Bakım',
     }) as { error?: Error; value: Record<string, unknown> };

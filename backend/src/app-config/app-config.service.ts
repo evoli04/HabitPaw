@@ -4,7 +4,8 @@ import { AppConfigResponseDto } from './dto/app-config-response.dto';
 
 export const DEFAULT_MIN_APP_VERSION = '1.0.0';
 export const DEFAULT_LATEST_APP_VERSION = '1.0.0';
-export const DEFAULT_APP_UPDATE_URL = 'https://habitpaw.app/#indir';
+export const DEFAULT_APP_UPDATE_URL =
+  'https://semi-bicer.github.io/HabitPaw/#indir';
 
 @Injectable()
 export class AppConfigService {
