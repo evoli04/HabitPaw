@@ -1,7 +1,5 @@
-const appJson = require('./app.json');
-
-module.exports = () => {
-  const base = appJson.expo;
+module.exports = ({ config } = {}) => {
+  const base = config || require('./app.json').expo;
   const plugins = (base.plugins || []).filter((plugin) => {
     const name = Array.isArray(plugin) ? plugin[0] : plugin;
     return name !== 'expo-build-properties';

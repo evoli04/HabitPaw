@@ -22,7 +22,7 @@ async function shareExportJson(jsonContent, fileName) {
   try {
     const file = new File(Paths.cache, fileName);
     file.create({ overwrite: true });
-    file.write(jsonContent);
+    await file.write(jsonContent);
 
     const canShareFile = await Sharing.isAvailableAsync();
     if (canShareFile) {

@@ -55,7 +55,7 @@ Uygulamada bulunan sanal kedi karakteri **Paw**, kullanıcının günlük alış
 
 ## Mobil (`mobile/`)
 
-* React Native 0.81 & Expo SDK 54 *(sabitlenmiştir — aşağıdaki nota bakın)*
+* React Native 0.88 & Expo SDK 58 *(mağazadaki Expo Go sürümünü izler — aşağıdaki nota bakın)*
 * `@tanstack/react-query`, `react-hook-form`, `zod`
 * `expo-secure-store` (token ve BYOK anahtar saklama), `expo-notifications`, `@react-native-community/datetimepicker`, `expo-file-system`, `expo-sharing`
 
@@ -121,12 +121,12 @@ habitpaw/
 
 * Node.js (v22 önerilir) ve npm
 * PostgreSQL (yerel geliştirme veritabanı için; canlı uyumluluk için PostgreSQL 14+ uyumlu şema kullanılır)
-* Expo Go (mağazadaki sürüm — **SDK 54** destekler)
+* Expo Go (mağazadaki sürüm — **SDK 58** destekler)
 
-> **Expo SDK sürümü sabittir.** Proje SDK 54'te tutulur, yükseltilmemelidir.
-> App Store ve Play Store'daki Expo Go SDK 54'te takılıdır; SDK 55+ için Expo Go
-> mağazalarda yoktur ve fiziksel iPhone'da çalıştırmak ücretli Apple Developer
-> üyeliği ister. Detaylı gerekçe: [mobile/AGENTS.md](mobile/AGENTS.md).
+> **Expo SDK politikası:** Proje, App Store ve Google Play'deki güncel Expo Go sürümünün
+> desteklediği SDK'yı izler (şu an **SDK 58**; 2026-12-06'da proje sahibi onayıyla
+> yükseltilmiştir). Mağazadaki Expo Go'nun desteklediğinden yeni bir SDK'ya geçmeden önce
+> proje sahibine danışılmalıdır. Detaylı politika: [mobile/AGENTS.md](mobile/AGENTS.md).
 
 ## 1. Yerel PostgreSQL Veritabanını Hazırlayın
 
