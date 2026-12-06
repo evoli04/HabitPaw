@@ -1,3 +1,4 @@
+import NetInfo from '@react-native-community/netinfo';
 import { apiConfigError, apiRequest, bumpAuthEpoch } from './apiClient';
 import { emitSessionChange } from './authEvents';
 import { cancelAllHabitReminders } from './notificationService';
@@ -104,12 +105,39 @@ export async function getCurrentUser() {
   return apiRequest('/auth/me');
 }
 
-function isTransientSessionError(error) {
+function isAuthRejectionError(error) {
   if (!error) return false;
-  if (error.kind === 'network' || error.kind === 'timeout' || error.kind === 'server') {
+  if (error.kind === 'configuration' || error.kind === 'authentication') {
     return true;
   }
-  return error.status === 429 || (typeof error.status === 'number' && error.status >= 500);
+  return error.status === 400 || error.status === 401 || error.status === 403;
+}
+
+async function resolveFallbackSession({ accessToken, refreshToken }) {
+  const latest = await getTokens();
+  const effectiveAccess = latest.accessToken ?? accessToken;
+  const effectiveRefresh = latest.refreshToken ?? refreshToken;
+  if (!effectiveAccess && !effectiveRefresh) {
+    return null;
+  }
+
+  const cachedUser = await getCachedUser();
+  const payload = decodeJwtPayload(effectiveAccess);
+  const fallbackUser = cachedUser?.id
+    ? cachedUser
+    : payload?.sub
+      ? { id: payload.sub, email: payload.email ?? null }
+      : null;
+
+  if (!fallbackUser) {
+    return null;
+  }
+
+  return {
+    accessToken: effectiveAccess,
+    refreshToken: effectiveRefresh,
+    user: fallbackUser,
+  };
 }
 
 export async function getSession() {
@@ -117,6 +145,15 @@ export async function getSession() {
   const { accessToken, refreshToken } = await getTokens();
   if (!accessToken && !refreshToken) {
     return null;
+  }
+
+  try {
+    const netState = await NetInfo.fetch();
+    if (netState?.isConnected === false) {
+      return await resolveFallbackSession({ accessToken, refreshToken });
+    }
+  } catch {
+    // Proceed to network verification if NetInfo lookup fails.
   }
 
   try {
@@ -132,30 +169,10 @@ export async function getSession() {
       user,
     };
   } catch (error) {
-    if (!isTransientSessionError(error)) {
+    if (isAuthRejectionError(error)) {
       return null;
     }
 
-    const latest = await getTokens();
-    if (!latest.accessToken && !latest.refreshToken) {
-      return null;
-    }
-
-    const cachedUser = await getCachedUser();
-    const payload = decodeJwtPayload(latest.accessToken ?? accessToken);
-    const fallbackUser = cachedUser?.id
-      ? cachedUser
-      : payload?.sub
-        ? { id: payload.sub, email: payload.email ?? null }
-        : null;
-
-    if (fallbackUser) {
-      return {
-        accessToken: latest.accessToken ?? accessToken,
-        refreshToken: latest.refreshToken ?? refreshToken,
-        user: fallbackUser,
-      };
-    }
-    return null;
+    return resolveFallbackSession({ accessToken, refreshToken });
   }
 }

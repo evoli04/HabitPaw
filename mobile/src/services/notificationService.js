@@ -30,12 +30,17 @@ async function ensurePermission() {
   const Notifications = getNotifications();
   if (!Notifications) return false;
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Alışkanlık hatırlatmaları',
-      importance: Notifications.AndroidImportance.HIGH,
-      vibrationPattern: [0, 250, 180, 250],
-      lightColor: '#6C5CE7',
-    });
+    try {
+      await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+        name: 'Alışkanlık hatırlatmaları',
+        importance: Notifications.AndroidImportance.HIGH,
+      });
+    } catch (channelError) {
+      // Expo Go Android scoped channel serializer can reject; do not block habit creation or show a technical error.
+      if (__DEV__) {
+        console.warn('Notification channel setup failed:', channelError);
+      }
+    }
   }
   const current = await Notifications.getPermissionsAsync();
   if (current.status === 'granted') return true;

@@ -1,41 +1,15 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
-import { useCallback, useEffect, useState } from 'react';
 import LoadingScreen from '../components/common/LoadingScreen';
+import { OnboardingProvider, useOnboarding } from '../contexts/OnboardingContext';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { useAuth } from '../hooks/useAuth';
-import { ONBOARDING_COMPLETED_KEY } from '../screens/onboarding/OnboardingScreen';
 import AppNavigator from './AppNavigator';
 import AuthNavigator from './AuthNavigator';
 
-export default function RootNavigator() {
+function RootNavigatorContent() {
   const { session, initializing } = useAuth();
+  const { onboardingChecked, hasSeenOnboarding } = useOnboarding();
   const { colors, isDark } = useAppTheme();
-  const [onboardingChecked, setOnboardingChecked] = useState(false);
-  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(true);
-
-  useEffect(() => {
-    let mounted = true;
-    AsyncStorage.getItem(ONBOARDING_COMPLETED_KEY)
-      .then((value) => {
-        if (mounted) {
-          setHasSeenOnboarding(value === 'true');
-        }
-      })
-      .catch(() => {
-        if (mounted) setHasSeenOnboarding(true);
-      })
-      .finally(() => {
-        if (mounted) setOnboardingChecked(true);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const handleCompleteOnboarding = useCallback(() => {
-    setHasSeenOnboarding(true);
-  }, []);
 
   const navigationTheme = {
     ...DefaultTheme,
@@ -60,11 +34,16 @@ export default function RootNavigator() {
       {session ? (
         <AppNavigator key={session.user.id} />
       ) : (
-        <AuthNavigator
-          showOnboarding={!hasSeenOnboarding}
-          onCompleteOnboarding={handleCompleteOnboarding}
-        />
+        <AuthNavigator showOnboarding={!hasSeenOnboarding} />
       )}
     </NavigationContainer>
+  );
+}
+
+export default function RootNavigator() {
+  return (
+    <OnboardingProvider>
+      <RootNavigatorContent />
+    </OnboardingProvider>
   );
 }

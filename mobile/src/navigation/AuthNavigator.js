@@ -10,7 +10,7 @@ import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 
 const Stack = createNativeStackNavigator();
 
-export default function AuthNavigator({ showOnboarding = false, onCompleteOnboarding }) {
+export default function AuthNavigator({ showOnboarding = false }) {
   const { colors } = useAppTheme();
   return (
     <Stack.Navigator
@@ -26,7 +26,6 @@ export default function AuthNavigator({ showOnboarding = false, onCompleteOnboar
       <Stack.Screen
         name={ROUTES.ONBOARDING}
         component={OnboardingScreen}
-        initialParams={{ onCompleteOnboarding }}
         options={{ headerShown: false }}
       />
       <Stack.Screen name={ROUTES.WELCOME} component={WelcomeScreen} options={{ headerShown: false }} />

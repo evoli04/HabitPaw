@@ -159,16 +159,22 @@ export default function HabitForm({
             setPickerVisible((current) => !current);
           };
 
-          const handleTimeChange = (event, selectedDate) => {
+          const closeAndroidPicker = () => {
             if (Platform.OS === 'android') {
               setPickerVisible(false);
               onReminderBlur?.();
             }
-            if (event?.type === 'set' && selectedDate) {
-              onChange(formatPickerTime(selectedDate));
-            } else if (Platform.OS === 'ios' && selectedDate) {
+          };
+
+          const handleTimeValueChange = (_event, selectedDate) => {
+            closeAndroidPicker();
+            if (selectedDate) {
               onChange(formatPickerTime(selectedDate));
             }
+          };
+
+          const handleTimeDismiss = () => {
+            closeAndroidPicker();
           };
 
           return (
@@ -218,7 +224,8 @@ export default function HabitForm({
                   display="default"
                   positiveButton={{ label: 'Tamam' }}
                   negativeButton={{ label: 'Vazgeç' }}
-                  onChange={handleTimeChange}
+                  onValueChange={handleTimeValueChange}
+                  onDismiss={handleTimeDismiss}
                 />
               ) : null}
 
@@ -230,7 +237,8 @@ export default function HabitForm({
                     display="spinner"
                     locale="tr-TR"
                     themeVariant={isDark ? 'dark' : 'light'}
-                    onChange={handleTimeChange}
+                    onValueChange={handleTimeValueChange}
+                    onDismiss={handleTimeDismiss}
                   />
                   <Pressable
                     accessibilityRole="button"

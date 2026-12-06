@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -17,10 +16,11 @@ import AppBackground from '../../components/common/AppBackground';
 import AppButton from '../../components/common/AppButton';
 import CoinIcon from '../../components/coins/CoinIcon';
 import { ROUTES } from '../../constants/routes';
+import { ONBOARDING_COMPLETED_KEY, useOnboarding } from '../../contexts/OnboardingContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { createStyles } from './OnboardingScreen.styles';
 
-export const ONBOARDING_COMPLETED_KEY = 'habitpaw_onboarding_completed';
+export { ONBOARDING_COMPLETED_KEY };
 
 const MOODS = [
   { label: 'Üzgün', image: require('../../../assets/cats/sadcat.png') },
@@ -37,7 +37,8 @@ const ACCESSORIES = [
   { label: 'Altın Kolye', image: require('../../../assets/shopping/gold.png') },
 ];
 
-export default function OnboardingScreen({ navigation, route }) {
+export default function OnboardingScreen({ navigation }) {
+  const { completeOnboarding } = useOnboarding();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { width } = useWindowDimensions();
@@ -47,8 +48,6 @@ export default function OnboardingScreen({ navigation, route }) {
   const [reduceMotion, setReduceMotion] = useState(false);
   const [requestingPermission, setRequestingPermission] = useState(false);
   const [permissionMessage, setPermissionMessage] = useState('');
-
-  const onCompleteOnboarding = route?.params?.onCompleteOnboarding;
 
   useEffect(() => {
     let mounted = true;
@@ -71,8 +70,7 @@ export default function OnboardingScreen({ navigation, route }) {
   const finishOnboarding = async () => {
     if (completingRef.current) return;
     completingRef.current = true;
-    await AsyncStorage.setItem(ONBOARDING_COMPLETED_KEY, 'true').catch(() => undefined);
-    onCompleteOnboarding?.();
+    await completeOnboarding();
     navigation.replace(ROUTES.WELCOME);
   };
 

@@ -1,3 +1,4 @@
+import NetInfo from '@react-native-community/netinfo';
 import { emitAuthInvalidated, emitTokensUpdated } from './authEvents';
 import { getErrorMessageForCode } from './errorMessages';
 import {
@@ -70,9 +71,37 @@ function buildApiError(status, payload, { isAuthFailure = false } = {}) {
   });
 }
 
+async function isDeviceExplicitlyOffline() {
+  try {
+    const state = await NetInfo.fetch();
+    return state?.isConnected === false;
+  } catch {
+    return false;
+  }
+}
+
+function isAbortOrTimeoutError(error, signal) {
+  if (signal?.aborted) return true;
+  const message = typeof error?.message === 'string' ? error.message : '';
+  const causeName = typeof error?.cause?.name === 'string' ? error.cause.name : '';
+  return (
+    error?.name === 'AbortError' ||
+    causeName === 'AbortError' ||
+    /\babort(ed)?\b/i.test(message)
+  );
+}
+
 async function performFetch(path, options, accessToken) {
+  if (await isDeviceExplicitlyOffline()) {
+    throw new ApiError(
+      'Sunucuya ulaşılamadı. İnternet bağlantınızı ve API adresini kontrol edin.',
+      { kind: 'network' },
+    );
+  }
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeout ?? DEFAULT_TIMEOUT);
+  const serializedBody = options.body !== undefined ? JSON.stringify(options.body) : undefined;
 
   try {
     const normalizedPath = path.startsWith('/') ? path : `/${path}`;
@@ -85,7 +114,7 @@ async function performFetch(path, options, accessToken) {
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...options.headers,
       },
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: serializedBody,
       signal: controller.signal,
     });
 
@@ -105,19 +134,21 @@ async function performFetch(path, options, accessToken) {
 
     return { ok: response.ok, status: response.status, payload };
   } catch (error) {
-    if (error?.name === 'AbortError') {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+    if (isAbortOrTimeoutError(error, controller.signal)) {
       throw new ApiError(
         'İstek zaman aşımına uğradı. Lütfen bağlantınızı kontrol edip tekrar deneyin.',
         { kind: 'timeout' },
       );
     }
-    if (error instanceof TypeError) {
-      throw new ApiError(
-        'Sunucuya ulaşılamadı. İnternet bağlantınızı ve API adresini kontrol edin.',
-        { kind: 'network' },
-      );
-    }
-    throw error;
+    // In SDK 56+, globalThis.fetch (expo/fetch) rejects with FetchError rather than TypeError
+    // on network failures; any rejection before obtaining an HTTP response is a network failure.
+    throw new ApiError(
+      'Sunucuya ulaşılamadı. İnternet bağlantınızı ve API adresini kontrol edin.',
+      { kind: 'network' },
+    );
   } finally {
     clearTimeout(timeout);
   }
