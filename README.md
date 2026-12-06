@@ -166,23 +166,38 @@ cd mobile
 npm install
 ```
 
-[mobile/.env.example](mobile/.env.example) dosyasını `mobile/.env` olarak kopyalayıp `EXPO_PUBLIC_API_BASE_URL` değerini ayarlayın, ardından başlatın:
+[mobile/.env.example](mobile/.env.example) dosyasını `mobile/.env` olarak kopyalayıp temel `EXPO_PUBLIC_API_BASE_URL` değerini ayarlayın.
+
+> **Önemli (SDK 58 `expo/virtual/env` önceliği):** Geliştirme modunda (Expo Go) `EXPO_PUBLIC_*` değişkenleri `.env` dosyalarından okunur ve kabuktan verilen ortam değişkenini **ezer** (öncelik sırası: `.env < .env.development < .env.local < .env.development.local`). Farklı bir backend'e (ör. emülatör için `http://10.0.2.2:3000/api`, iPhone/fiziksel cihaz için bilgisayarın yerel ağ IP'si `http://<LAN-IP>:3000/api`) bağlanmak için `EXPO_PUBLIC_API_BASE_URL` değerini Git'e girmeyen `mobile/.env.development.local` dosyasına yazın. Sürüm derlemesi (`mobile/scripts/build-android-release.sh` içindeki `API_URL`) `.env.development.local` dosyasından etkilenmez.
+
+Başlatmak için:
 
 ```bash
 npx expo start
 ```
 
-Çıkan QR kodu telefondaki Expo Go ile okutun. Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır.
-
-Fiziksel cihazdan test ederken `mobile/.env` içindeki `EXPO_PUBLIC_API_BASE_URL` değeri `localhost` değil, bilgisayarın **yerel ağ IP adresi** olmalıdır (örn. `http://192.168.1.175:3000/api`).
-
 | Ortam | `EXPO_PUBLIC_API_BASE_URL` |
 |---|---|
 | Android emülatör | `http://10.0.2.2:3000/api` |
 | iOS simülatör | `http://localhost:3000/api` |
-| Fiziksel cihaz + Expo Go | `http://<BILGISAYAR_IP>:3000/api` |
+| iPhone / Fiziksel cihaz + Expo Go | `http://<LAN-IP>:3000/api` |
 | Canlı sunucu (önerilen HTTPS) | `https://habitpaw.harmony.engineer/api` |
 | Canlı sunucu (geçici IP) | `http://92.5.114.10/api` |
+
+### iPhone'da Expo Go ile Test
+
+* Telefon ve bilgisayar **aynı Wi-Fi ağında** olmalıdır.
+* Yerel backend'e bağlanmak için `mobile/.env.development.local` dosyasına `EXPO_PUBLIC_API_BASE_URL=http://<LAN-IP>:3000/api` yazın.
+* Bilgisayarda `ufw` kullanılıyorsa Metro (`8081`) ve backend (`3000`) portları için yerel ağa izin verin:
+  ```bash
+  sudo ufw allow from <ağ>/<maske> to any port 8081,3000 proto tcp
+  ```
+* Geliştirme sunucusunu başlatın:
+  ```bash
+  cd mobile && npx expo start
+  ```
+* iPhone'daki Expo Go ile terminaldeki QR kodu okutun veya `exp://<LAN-IP>:8081` bağlantısını açın.
+* Alışkanlık hatırlatma bildirimleri Expo Go'da tasarım gereği kapalıdır; bildirimler sürüm derlemesinde çalışır.
 
 ---
 
@@ -196,7 +211,7 @@ Fiziksel cihazdan test ederken `mobile/.env` içindeki `EXPO_PUBLIC_API_BASE_URL
 EXPO_PUBLIC_API_BASE_URL=http://10.0.2.2:3000/api
 ```
 
-`EXPO_PUBLIC_*` değişkenleri bundle'a derleme anında gömülür. Değiştirdikten sonra Metro'yu `npx expo start --clear` ile yeniden başlatın. LLM API anahtarları `.env` içine **yazılmaz**.
+`EXPO_PUBLIC_*` değişkenleri bundle'a derleme anında gömülür. Geliştirme modunda `.env.development.local` en yüksek önceliğe sahiptir (`.env < .env.development < .env.local < .env.development.local`) ve kabuk değişkenini ezer; sürüm derlemesi (`build-android-release.sh` ile verilen `API_URL`) bundan etkilenmez. Değiştirdikten sonra Metro'yu `npx expo start --clear` ile yeniden başlatın. LLM API anahtarları `.env` içine **yazılmaz**.
 
 ## `backend/.env`
 
