@@ -30,9 +30,9 @@ Flags:
   --dry-run           Print the deployment plan without making any changes or SSH connections.
   --skip-build        Skip local npm ci, prisma generate, and npm run build.
   --bootstrap         Copy and run deploy/server-bootstrap.sh and Caddy site config first.
-  --web               Sync web/ static site to ${HABITPAW_WEB_DIR}/ (preserving downloads/).
-  --apk <path>        Upload Android APK to ${HABITPAW_WEB_DIR}/downloads/habitpaw-latest.apk.
-  --domains "<list>"  Space-separated domain list passed as HABITPAW_DOMAINS to bootstrap.
+  --web               Sync web/ static site to ${HABITPAW_WEB_DIR}/ as an optional mirror (preserving downloads/).
+  --apk <path>        Upload Android APK to ${HABITPAW_WEB_DIR}/downloads/habitpaw-latest.apk (optional server mirror).
+  --domains "<list>"  Space-separated domain list passed as HABITPAW_DOMAINS to bootstrap (e.g. "habitpaw.harmony.engineer").
   -h, --help          Show this help message.
 
 Environment overrides:
@@ -41,8 +41,17 @@ Environment overrides:
   HABITPAW_SSH_USER    (default: ubuntu)
   HABITPAW_REMOTE_DIR  (default: /home/ubuntu/HabitPaw/backend)
   HABITPAW_WEB_DIR     (default: /var/www/habitpaw)
-  HABITPAW_DOMAINS     (default: 92-5-114-10.sslip.io during bootstrap)
+  HABITPAW_DOMAINS     (default: 92-5-114-10.sslip.io during bootstrap; production: habitpaw.harmony.engineer)
   HABITPAW_SMOKE       (set to 1 to run deploy/smoke-test.mjs after public health check)
+
+Examples:
+  $(basename "$0") --bootstrap --domains "habitpaw.harmony.engineer"
+  $(basename "$0") --dry-run --domains "habitpaw.harmony.engineer"
+  HABITPAW_SMOKE=1 $(basename "$0") --domains "habitpaw.harmony.engineer"
+
+Note:
+  Canonical static web hosting and APK downloads live on GitHub Pages/Releases (see deploy/publish-pages.sh).
+  Use --web and --apk here only if you also want an optional mirror on the VPS.
 EOF
 }
 
@@ -172,7 +181,7 @@ APK path    : ${APK_PATH:-<none>}
 SSH target  : $SSH_TARGET
 SSH key     : $HABITPAW_SSH_KEY (IdentitiesOnly=yes)
 Remote dir  : $HABITPAW_REMOTE_DIR
-Domains     : ${HABITPAW_DOMAINS:-<not set; bootstrap defaults to 92-5-114-10.sslip.io>}
+Domains     : ${HABITPAW_DOMAINS:-<not set; bootstrap defaults to 92-5-114-10.sslip.io, production: habitpaw.harmony.engineer>}
 Bootstrap   : $BOOTSTRAP
 Skip build  : $SKIP_BUILD
 
@@ -204,10 +213,10 @@ EOF
      - pm2 save
 EOF
   if [[ "$DEPLOY_WEB" == "true" ]]; then
-    echo "  5a. Sync static site: $WEB_DIR/ -> ${SSH_TARGET}:${HABITPAW_WEB_DIR}/ (rsync --delete --exclude='downloads/' --exclude='downloads', preserving downloads/)"
+    echo "  5a. Sync static site (optional server mirror): $WEB_DIR/ -> ${SSH_TARGET}:${HABITPAW_WEB_DIR}/ (rsync --delete --exclude='downloads/' --exclude='downloads', preserving downloads/)"
   fi
   if [[ -n "$APK_PATH" ]]; then
-    echo "  5b. Upload Android APK: $APK_PATH -> ${SSH_TARGET}:${HABITPAW_WEB_DIR}/downloads/habitpaw-latest.apk"
+    echo "  5b. Upload Android APK (optional server mirror): $APK_PATH -> ${SSH_TARGET}:${HABITPAW_WEB_DIR}/downloads/habitpaw-latest.apk"
   fi
   cat <<EOF
   6. Health checks (expects JSON status=='ok' and db=='up' if present):

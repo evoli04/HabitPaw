@@ -73,8 +73,8 @@ Uygulamada bulunan sanal kedi karakteri **Paw**, kullanıcının günlük alış
 
 ## Web, Deploy ve Mağaza (`web/`, `deploy/`, `store/`)
 
-* `web/`: Harici bağımlılıksız Türkçe statik tanıtım sitesi, KVKK uyumlu gizlilik politikası, kullanım koşulları ve hesap silme sayfası
-* `deploy/`: Ubuntu 22.04 için Caddy 2 (otomatik HTTPS + statik site + API proxy), PM2, izole `logrotate`, otomatik `pg_dump` yedekleme ve uçtan uca API duman testi (`deploy/smoke-test.mjs`)
+* `web/`: Harici bağımlılıksız Türkçe statik tanıtım sitesi, KVKK uyumlu gizlilik politikası, kullanım koşulları ve hesap silme sayfası (GitHub Pages: `https://semi-bicer.github.io/HabitPaw`)
+* `deploy/`: Ubuntu 22.04 için Caddy 2 (otomatik HTTPS + API proxy + isteğe bağlı statik ayna), PM2, izole `logrotate`, otomatik `pg_dump` yedekleme, GitHub Pages/Releases yayın betiği (`deploy/publish-pages.sh`) ve uçtan uca API duman testi (`deploy/smoke-test.mjs`)
 * `store/`: Google Play mağaza listeleri (TR/EN), veri güvenliği, IARC/hedef kitle, inceleme erişimi, simge/özellik grafiği ve yayın kontrol listesi
 
 ---
@@ -181,7 +181,7 @@ Fiziksel cihazdan test ederken `mobile/.env` içindeki `EXPO_PUBLIC_API_BASE_URL
 | Android emülatör | `http://10.0.2.2:3000/api` |
 | iOS simülatör | `http://localhost:3000/api` |
 | Fiziksel cihaz + Expo Go | `http://<BILGISAYAR_IP>:3000/api` |
-| Canlı sunucu (önerilen HTTPS) | `https://habitpaw.app/api` |
+| Canlı sunucu (önerilen HTTPS) | `https://habitpaw.harmony.engineer/api` |
 | Canlı sunucu (geçici IP) | `http://92.5.114.10/api` |
 
 ---
@@ -218,7 +218,7 @@ Tam şablon: [backend/.env.example](backend/.env.example).
 | `LLM_TIMEOUT_MS` | Hayır | `35000` | Sağlayıcı zaman aşımı (ms) |
 | `LLM_ALLOW_PRIVATE_BASE_URL` | Hayır | `false` | Yalnızca geliştirme için: özel URL'lerde `http://` ve yerel IP izni |
 | `SWAGGER_ENABLED` | Hayır | `false` | Swagger (`/api/docs`) arayüzünü açar |
-| `CORS_ORIGINS` | Hayır | `""` | Virgülle ayrılmış izinli CORS origin listesi (boşken CORS kapalı) |
+| `CORS_ORIGINS` | Hayır | `""` | Virgülle ayrılmış izinli CORS origin listesi (canlıda GitHub Pages için `https://semi-bicer.github.io`) |
 | `PERF_LOG` | Hayır | `false` | İstek ve Prisma sorgu süre logları |
 | `ACCESS_LOG` | Hayır | `production`'da `true` | İstek kimlikli HTTP erişim logları |
 | `LOG_FORMAT` | Hayır | `text` | Log biçimi (`text` \| `json`) |
@@ -248,10 +248,10 @@ Lansman derleme betiği (`mobile/scripts/build-android-release.sh`) JDK 17 ve An
 
 ```bash
 # Üretim derlemesi (tüm ABI'ler: imzalı APK + Google Play AAB)
-API_URL=https://habitpaw.app/api bash mobile/scripts/build-android-release.sh
+API_URL=https://habitpaw.harmony.engineer/api bash mobile/scripts/build-android-release.sh
 
-# Hızlı tek-ABI üretim APK'sı (ör. site üzerinden indirme için arm64-v8a)
-ABI=arm64-v8a API_URL=https://habitpaw.app/api bash mobile/scripts/build-android-release.sh
+# Hızlı tek-ABI üretim APK'sı (ör. GitHub Releases ile dağıtım için arm64-v8a)
+ABI=arm64-v8a API_URL=https://habitpaw.harmony.engineer/api bash mobile/scripts/build-android-release.sh
 
 # Yerel Android emülatörü için HTTP cleartext izinli test derlemesi
 HABITPAW_ALLOW_CLEARTEXT=1 API_URL=http://10.0.2.2:3000/api bash mobile/scripts/build-android-release.sh
@@ -261,16 +261,16 @@ HABITPAW_ALLOW_CLEARTEXT=1 API_URL=http://10.0.2.2:3000/api bash mobile/scripts/
 
 # 🚢 Canlıya Alma (Production) ve Güvenlik Notları
 
-Canlı backend Ubuntu 22.04 sunucuda (`92.5.114.10`) PostgreSQL 14, PM2 (`habitpaw-backend`, port `3002`) ve Caddy 2 (otomatik HTTPS + `/var/www/habitpaw` statik sitesi + `/api/*` proxy) üzerinde çalışır.
+Canlı backend Ubuntu 22.04 sunucuda (`92.5.114.10`, `https://habitpaw.harmony.engineer/api`) PostgreSQL 14, PM2 (`habitpaw-backend`, port `3002`) ve Caddy 2 (otomatik HTTPS + `/api/*` proxy) üzerinde çalışır; statik web sitesi GitHub Pages (`https://semi-bicer.github.io/HabitPaw`) ve Android APK GitHub Releases üzerinde yayınlanır.
 
-* Sunucu kurulumu, alan adı/HTTPS geçişi, rollback ve yedekleme ayrıntıları için: [deploy/README.md](deploy/README.md)
+* Sunucu kurulumu, DNS/HTTPS, GitHub Pages yayını, rollback ve yedekleme ayrıntıları için: [deploy/README.md](deploy/README.md)
 * Adım adım lansman kontrol listesi için: [LAUNCH.md](LAUNCH.md)
 * Google Play mağaza paketi ve yayın adımları için: [store/README.md](store/README.md)
 
 **Güvenlik Notları:**
 * LLM API anahtarları yalnızca mobil cihazdaki `expo-secure-store` içinde tutulur; backend veritabanına ve loglara yazılmaz.
 * Parolalar `node:crypto` `scrypt` ile özetlenir; `.env` dosyaları, veritabanı yedekleri ve `~/.habitpaw-release/` imza anahtarları asla Git deposuna eklenmez.
-* Canlı mobil derlemeler yalnızca HTTPS (`https://habitpaw.app/api`) uç noktasıyla yapılmalıdır.
+* Canlı mobil derlemeler yalnızca HTTPS (`https://habitpaw.harmony.engineer/api`) uç noktasıyla yapılmalıdır.
 
 ---
 

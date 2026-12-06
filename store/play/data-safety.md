@@ -9,8 +9,8 @@ Bu belge, Play Console → **Uygulama içeriği → Veri güvenliği** formunun 
 | Play Console Sorusu | Yanıt | Not / Gerekçe |
 |---|---|---|
 | Uygulamanız gerekli kullanıcı veri türlerinden herhangi birini topluyor veya paylaşıyor mu? | **Evet** | Hesap oluşturma, alışkanlık takibi, coin/mağaza ve isteğe bağlı YZ önerileri için veriler backend sunucusuna iletilir ve PostgreSQL veritabanında saklanır. |
-| Toplanan tüm kullanıcı verileri aktarım sırasında şifreleniyor mu? | **Evet** *(yalnızca HTTPS canlıya alındıktan sonra)* | Play Console sürümü mutlaka HTTPS alan adına (`https://habitpaw.app/api`) bağlı olarak derlenmelidir. Geçiş dönemindeki `http://92.5.114.10/api` adresi şifresiz olduğundan üretim APK/AAB derlemesinde kullanılmamalıdır. |
-| Kullanıcıların hesaplarının ve ilişkili verilerinin silinmesini istemeleri için bir yöntem sunuyor musunuz? | **Evet** | Uygulama içi: **Profil → Hesabı Sil** (`DELETE /api/auth/me`). Web silme bağlantısı: `https://habitpaw.app/delete-account`. |
+| Toplanan tüm kullanıcı verileri aktarım sırasında şifreleniyor mu? | **Evet** *(yalnızca HTTPS canlıya alındıktan sonra)* | Play Console sürümü mutlaka HTTPS alan adına (`https://habitpaw.harmony.engineer/api`) bağlı olarak derlenmelidir. Geçiş dönemindeki `http://92.5.114.10/api` adresi şifresiz olduğundan üretim APK/AAB derlemesinde kullanılmamalıdır. |
+| Kullanıcıların hesaplarının ve ilişkili verilerinin silinmesini istemeleri için bir yöntem sunuyor musunuz? | **Evet** | Uygulama içi: **Profil → Hesabı Sil** (`DELETE /api/auth/me`). Web silme bağlantısı: `https://semi-bicer.github.io/HabitPaw/delete-account.html`. |
 | Kullanıcıların yalnızca bazı verilerini (hesabı silmeden) silme talebi sunuyor musunuz? | **Hayır** | Kullanıcılar tek tek alışkanlık silebilir; ancak Play formundaki bu seçenek "hesap dışı kapsamlı veri silme talebi mekanizması" içindir. Hesap silme yolu tam veri silmeyi sağlar. |
 | Uygulamanız Google Play Aileler Politikası kapsamında bağımsız güvenlik incelemesi veya MASA rozeti beyan ediyor mu? | **Hayır** | Uygulama 13+ genel kitle içindir, Families programında değildir. |
 
@@ -71,7 +71,7 @@ Bu belge, Play Console → **Uygulama içeriği → Veri güvenliği** formunun 
 ---
 
 ## 3. Veri Güvenliği Uygulamaları Özeti
-- **Aktarım sırasında şifreleme:** Evet (`https://habitpaw.app` TLS).
-- **Hesap silme talebi:** Evet — uygulama içi (**Profil → Hesabı Sil**) ve web (`https://habitpaw.app/delete-account`).
+- **Aktarım sırasında şifreleme:** Evet (`https://habitpaw.harmony.engineer` TLS).
+- **Hesap silme talebi:** Evet — uygulama içi (**Profil → Hesabı Sil**) ve web (`https://semi-bicer.github.io/HabitPaw/delete-account.html`).
 - **Silme sonrası yedek temizliği:** Canlı veritabanından anında cascade silme; günlük/migration veritabanı yedeklerinden en fazla 14 gün içinde otomatik temizlenir.
 - **Bağımsız güvenlik incelemesi:** Yok (Hayır).

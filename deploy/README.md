@@ -1,6 +1,6 @@
 # HabitPaw — Sunucu, Alan Adı, HTTPS ve Deploy Kılavuzu
 
-Bu kılavuz; HabitPaw NestJS backend servisinin, statik tanıtım ve yasal web sayfalarının (`web/`), alan adı / HTTPS yapılandırmasının ve veritabanı yedekleme düzeninin `92.5.114.10` Ubuntu 22.04 sunucusunda yönetimi içindir.
+Bu kılavuz; HabitPaw NestJS backend servisinin, alan adı / HTTPS yapılandırmasının (`habitpaw.harmony.engineer`), GitHub Pages / Releases yayınının (`deploy/publish-pages.sh`) ve veritabanı yedekleme düzeninin `92.5.114.10` Ubuntu 22.04 sunucusunda yönetimi içindir.
 
 > **Önemli — Aynı sunucudaki diğer servisler:**
 > Sunucuda Harmony projesine ait `harmony-backend` (PM2, port `3000`) ve `pgbouncer` (port `3001`) çalışmaktadır.
@@ -8,10 +8,13 @@ Bu kılavuz; HabitPaw NestJS backend servisinin, statik tanıtım ve yasal web s
 
 ---
 
-## Sunucu Mimarisi Özeti
+## Barındırma ve Sunucu Mimarisi Özeti
 
+- **Kanonik web sitesi:** `https://semi-bicer.github.io/HabitPaw` (`Semi-Bicer/HabitPaw` deposu yetim `gh-pages` dalı, `deploy/publish-pages.sh`)
+- **Kanonik APK indirme:** `https://github.com/Semi-Bicer/HabitPaw/releases/latest/download/habitpaw-android.apk`
+- **API alan adı:** `https://habitpaw.harmony.engineer/api` (`92.5.114.10`)
 - **Backend dizini:** `/home/ubuntu/HabitPaw/backend`
-- **Statik site dizini:** `/var/www/habitpaw` (APK dosyaları `/var/www/habitpaw/downloads/habitpaw-latest.apk`)
+- **İsteğe bağlı statik site aynası:** `/var/www/habitpaw` (APK aynası `/var/www/habitpaw/downloads/habitpaw-latest.apk`)
 - **Yedekleme dizini:** `/home/ubuntu/HabitPaw/backups`
 - **PM2 süreci:** `habitpaw-backend` (`fork` modu, 1 instance, `dist/main.js`, bellek limiti `300M`)
 - **Uygulama portu:** `127.0.0.1:3002` (`/api/*` ön eki)
@@ -28,45 +31,53 @@ Bu kılavuz; HabitPaw NestJS backend servisinin, statik tanıtım ve yasal web s
 
 ---
 
-## 1. Alan Adı Satın Alma ve DNS Ayarları
+## 1. DNS Ayarları (`habitpaw.harmony.engineer`) ve Bootstrap
 
-Önerilen alan adı: **`habitpaw.app`**
+Canlı API alt alan adı: **`habitpaw.harmony.engineer`** (ayrı alan adı satın almaya gerek yoktur).
 
-1. **Alan adı satın alma:** Cloudflare Registrar veya Porkbun üzerinden `habitpaw.app` alan adını kaydedin.
-2. **DNS A kayıtları:** DNS yönetim panelinde aşağıdaki iki **A** kaydını oluşturun (Cloudflare kullanıyorsanız Caddy'nin Let's Encrypt sertifikasını doğrudan alabilmesi için ilk kurulumda proxy turuncu bulutu kapalı / *DNS only* tutmanız önerilir):
-   - `@` → `92.5.114.10`
-   - `www` → `92.5.114.10`
-3. DNS yayılımı tamamlandıktan sonra bootstrap + web + backend kurulumunu çalıştırın:
+1. **DNS A kaydı:** `harmony.engineer` DNS yönetim panelinde aşağıdaki **A** kaydını oluşturun (Cloudflare kullanıyorsanız Caddy'nin Let's Encrypt sertifikasını doğrudan alabilmesi için ilk kurulumda proxy turuncu bulutu kapalı / *DNS only* tutmanız önerilir):
+   - `habitpaw` (`habitpaw.harmony.engineer`) → `92.5.114.10`
+2. DNS yayılımı tamamlandıktan sonra bootstrap + backend kurulumunu çalıştırın:
    ```bash
-   ./deploy/deploy.sh --bootstrap --domains "habitpaw.app www.habitpaw.app" --web
+   ./deploy/deploy.sh --bootstrap --domains "habitpaw.harmony.engineer"
    ```
-   Caddy `www.habitpaw.app` isteklerini kalıcı olarak `https://habitpaw.app` adresine yönlendirir ve tüm alan adları için Let's Encrypt HTTPS sertifikasını otomatik alır.
+   Caddy `habitpaw.harmony.engineer` için Let's Encrypt HTTPS sertifikasını otomatik alır ve `/api/*` isteklerini `127.0.0.1:3002` adresine yönlendirir.
 
-### Alan Adı Alınmadan Önce Geçici HTTPS (`sslip.io`)
+### DNS Hazır Olmadan Önce Geçici HTTPS (`sslip.io`)
 
-Özel alan adı henüz hazır değilse geçici HTTPS ve statik site testi için `sslip.io` alan adını kullanabilirsiniz:
+Alt alan adı DNS'i henüz hazır değilse geçici HTTPS testi için `sslip.io` alan adını kullanabilirsiniz:
 
 ```bash
-./deploy/deploy.sh --bootstrap --domains "92-5-114-10.sslip.io" --web
+./deploy/deploy.sh --bootstrap --domains "92-5-114-10.sslip.io"
 ```
 
 > **Geçiş dönemi IP bloğu:** `deploy/caddy/habitpaw.caddy` içindeki `http://92.5.114.10` bloğu mevcut mobil derlemelerin kesintisiz çalışması için yalnızca `/api/*` yolunu proxy'leyecek şekilde korunur.
 
 ---
 
-## 2. Destek E-postası Yönlendirme (`destek@habitpaw.app`)
+## 2. Destek E-postası Yönlendirme (`habitpaw@harmony.engineer`)
 
-Yasal sayfalarda ve hesap silme sayfasında yer alan `destek@habitpaw.app` adresi için gelen iletileri kendi e-postanıza yönlendirmek üzere **Cloudflare Email Routing** kullanabilirsiniz:
+Yasal sayfalarda, mağaza listesinde ve hesap silme sayfasında yer alan `habitpaw@harmony.engineer` adresine gelen iletileri kendi e-postanıza yönlendirmek için `harmony.engineer` alan adının e-posta yönlendirme panelini (ör. **Cloudflare Email Routing**) kullanabilirsiniz:
 
-1. Alan adını Cloudflare DNS'e bağlayın.
-2. **Email → Email Routing** bölümünden servisi etkinleştirin (gerekli MX ve TXT kayıtları Cloudflare tarafından otomatik eklenir).
-3. Özel adres olarak `destek@habitpaw.app` tanımlayıp hedef e-posta adresinizi doğrulayın.
+1. `harmony.engineer` DNS panelinde **Email → Email Routing** bölümünden servisin etkin olduğunu doğrulayın.
+2. Özel adres olarak `habitpaw@harmony.engineer` tanımlayıp hedef e-posta adresinizi doğrulayın.
 
 ---
 
-## 3. Parola Sıfırlama İçin SMTP Ayarları (`.env`)
+## 3. `.env` Ayarları: CORS (`CORS_ORIGINS`) ve SMTP
 
-Parola sıfırlama e-postalarının (`POST /api/auth/forgot-password`) gönderilebilmesi için sunucudaki `/home/ubuntu/HabitPaw/backend/.env` dosyasına aşağıdaki ortam değişkenlerini **elle** ekleyin (ör. **Resend** veya **Brevo** SMTP bilgileriyle):
+### GitHub Pages İçin `CORS_ORIGINS`
+
+Web üzerindeki hesap silme formu (`https://semi-bicer.github.io/HabitPaw/delete-account.html`) tarayıcıdan farklı origin'deki `https://habitpaw.harmony.engineer/api` adresine istek atar. Bu nedenle sunucudaki `/home/ubuntu/HabitPaw/backend/.env` dosyasına aşağıdaki satırı **mutlaka** ekleyin (yalnızca origin, sonda yol veya `/` yok):
+
+```env
+CORS_ORIGINS=https://semi-bicer.github.io
+APP_UPDATE_URL=https://semi-bicer.github.io/HabitPaw/#indir
+```
+
+### Parola Sıfırlama İçin SMTP Ayarları
+
+Parola sıfırlama e-postalarının (`POST /api/auth/forgot-password`) gönderilebilmesi için `/home/ubuntu/HabitPaw/backend/.env` dosyasına aşağıdaki ortam değişkenlerini **elle** ekleyin (ör. **Resend** veya **Brevo** SMTP bilgileriyle; `harmony.engineer` için SPF/DKIM doğrulaması yapılmış olmalıdır):
 
 ```env
 SMTP_HOST=smtp.resend.com
@@ -74,7 +85,7 @@ SMTP_PORT=465
 SMTP_SECURE=true
 SMTP_USER=resend
 SMTP_PASS=<saglayicidan-alinan-smtp-parolasi>
-MAIL_FROM="HabitPaw <destek@habitpaw.app>"
+MAIL_FROM="HabitPaw <noreply@harmony.engineer>"
 ```
 
 Değişkenleri ekledikten sonra yalnızca `habitpaw-backend` sürecini yeniden yükleyin:
@@ -86,9 +97,23 @@ pm2 reload habitpaw-backend --update-env
 
 ---
 
-## 4. Düzenli Deploy ve Yeni Bayraklar
+## 4. Düzenli Deploy, GitHub Pages Yayını ve Bayraklar
 
-Sonraki güncellemeler için:
+### Kanonik Web Sitesi ve APK Yayını (`deploy/publish-pages.sh`)
+
+Statik web sitesi (`web/`) `Semi-Bicer/HabitPaw` deposunun yetim `gh-pages` dalında, Android APK ise GitHub Releases üzerinde `habitpaw-android.apk` adıyla yayınlanır:
+
+```bash
+# Plan önizlemesi (ağa yazmaz)
+bash deploy/publish-pages.sh --dry-run --apk mobile/build-output/habitpaw-1.0.0-1-prod-arm64.apk
+
+# Gerçek yayın (gh-pages + GitHub Release)
+bash deploy/publish-pages.sh --apk mobile/build-output/habitpaw-1.0.0-1-prod-arm64.apk
+```
+
+### Backend Deploy (`deploy/deploy.sh`)
+
+Sonraki backend güncellemeleri için:
 
 ```bash
 ./deploy/deploy.sh
@@ -98,21 +123,21 @@ Kullanılabilir bayraklar ve ortam değişkenleri:
 - `--dry-run`: Sunucuya SSH bağlantısı kurmadan ve hiçbir değişiklik yapmadan çalışacak adımları yazdırır.
 - `--skip-build`: Lokal `npm ci` + `prisma generate` + `npm run build` adımını atlar (mevcut `backend/dist/` kullanılır).
 - `--bootstrap`: Sunucuda `deploy/server-bootstrap.sh` adımını çalıştırır (`/var/www/habitpaw` + `downloads/`, Caddy şablonu, yalnızca `habitpaw-backend-*.log` dosyalarını hedefleyen `/etc/logrotate.d/habitpaw-pm2` `10M`/`14` gün/sıkıştırma kuralı, günlük `03:30` `pg_dump` cron).
-- `--web`: `web/` klasörünü sunucudaki `/var/www/habitpaw/` dizinine eşitler (`downloads/` klasörü korunur, silinmez).
-- `--apk <yol>`: Belirtilen Android APK dosyasını `/var/www/habitpaw/downloads/habitpaw-latest.apk` olarak yükler.
+- `--web`: **İsteğe bağlı ayna.** `web/` klasörünü sunucudaki `/var/www/habitpaw/` dizinine eşitler (`downloads/` klasörü korunur, silinmez). Kanonik web sitesi GitHub Pages üzerinde yayınlanır.
+- `--apk <yol>`: **İsteğe bağlı ayna.** Belirtilen Android APK dosyasını `/var/www/habitpaw/downloads/habitpaw-latest.apk` olarak yükler. Kanonik APK indirme adresi GitHub Releases'tır.
 - `--domains "<liste>"`: Boşlukla ayrılmış alan adı listesini (`HABITPAW_DOMAINS`) bootstrap'a iletir ve genel sağlık kontrolü URL'sini günceller.
 - `HABITPAW_SSH_KEY`, `HABITPAW_SSH_HOST`, `HABITPAW_SSH_USER`, `HABITPAW_REMOTE_DIR`, `HABITPAW_WEB_DIR`, `HABITPAW_DOMAINS`, `HABITPAW_SMOKE`: Varsayılan bağlantı, dizin ve deploy sonrası duman testi (`HABITPAW_SMOKE=1`) ayarlarını geçersiz kılar.
 
 Örnekler:
 ```bash
-# Alan adı + HTTPS + statik site ile tam ilk kurulum
-./deploy/deploy.sh --bootstrap --domains "habitpaw.app www.habitpaw.app" --web
+# Alan adı + HTTPS ile ilk backend/Caddy kurulumu
+./deploy/deploy.sh --bootstrap --domains "habitpaw.harmony.engineer"
 
-# Yalnızca yeni bir APK yayınlama ile birlikte backend + web güncelleme
-./deploy/deploy.sh --web --apk ./mobile/habitpaw.apk
+# İsteğe bağlı sunucu web/APK aynası ile birlikte backend güncelleme
+./deploy/deploy.sh --web --apk mobile/build-output/habitpaw-1.0.0-1-prod-arm64.apk
 
 # Güvenli plan önizlemesi
-./deploy/deploy.sh --dry-run --web --domains "habitpaw.app www.habitpaw.app"
+./deploy/deploy.sh --dry-run --domains "habitpaw.harmony.engineer"
 ```
 
 ---
@@ -191,13 +216,13 @@ pm2 start habitpaw-backend
 Canlı veya yerel API'yi uçtan uca (kayıt, profil, alışkanlık, ödül, mağaza, ilerleme, token rotasyonu, parola sıfırlama talebi, veri dışa aktarma ve hesap silme) tek komutla doğrulamak için bağımlılıksız `deploy/smoke-test.mjs` betiğini çalıştırın:
 
 ```bash
-node deploy/smoke-test.mjs https://habitpaw.app/api
+node deploy/smoke-test.mjs https://habitpaw.harmony.engineer/api
 ```
 
 Deploy sırasında otomatik çalıştırmak için `HABITPAW_SMOKE=1` verin (hata ayıklama için hesabı silmeden bırakmak isterseniz betiği doğrudan `--keep` ile çağırın):
 
 ```bash
-HABITPAW_SMOKE=1 ./deploy/deploy.sh --domains "habitpaw.app www.habitpaw.app"
+HABITPAW_SMOKE=1 ./deploy/deploy.sh --domains "habitpaw.harmony.engineer"
 ```
 
 Beklenen çıktı örneği:

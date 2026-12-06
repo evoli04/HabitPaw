@@ -12,13 +12,13 @@ Play Console → **Uygulama içeriği → Uygulama erişimi** bölümü için in
 
 ## İnceleme Ekibi İçin Giriş Bilgileri (Kopyalanabilir Metin)
 
-> **Not (Lansman Öncesi):** Canlı backend ve domain (`https://habitpaw.app`) yayına alındıktan sonra inceleme için kalıcı bir demo hesabı oluşturup aşağıdaki `<REVIEW_EMAIL>` ve `<REVIEW_PASSWORD>` alanlarını gerçek bilgilerle doldurun. (Demo hesabını inceleme süresince silmeyin ve parolasını değiştirmeyin.)
+> **Not (Lansman Öncesi):** Canlı backend (`https://habitpaw.harmony.engineer/api`) ve web sitesi (`https://semi-bicer.github.io/HabitPaw`) yayına alındıktan sonra inceleme için kalıcı bir demo hesabı oluşturup aşağıdaki `<REVIEW_EMAIL>` ve `<REVIEW_PASSWORD>` alanlarını gerçek bilgilerle doldurun. (Demo hesabını inceleme süresince silmeyin ve parolasını değiştirmeyin.)
 
 ### Talimat Adı
 `Demo Hesap ile Giriş (Google Play İnceleme)`
 
 ### Kullanıcı Adı / E-posta
-`<REVIEW_EMAIL>` *(ör. `inceleme@habitpaw.app` — deploy sonrası kayıt edilmeli)*
+`<REVIEW_EMAIL>` *(ör. `inceleme@harmony.engineer` — deploy sonrası kayıt edilmeli)*
 
 ### Parola
 `<REVIEW_PASSWORD>` *(deploy sonrası belirlenen güçlü parola)*

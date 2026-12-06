@@ -1,6 +1,6 @@
 # HabitPaw Caddy site template (/etc/caddy/sites/habitpaw.caddy).
 # Rendered by deploy/server-bootstrap.sh using HABITPAW_DOMAINS
-# (space-separated, e.g. "habitpaw.app www.habitpaw.app" or "92-5-114-10.sslip.io").
+# (space-separated, e.g. "habitpaw.harmony.engineer" or "92-5-114-10.sslip.io").
 
 __HABITPAW_WWW_REDIRECT__
 __HABITPAW_PRIMARY_DOMAINS__ {

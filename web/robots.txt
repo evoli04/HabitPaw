@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://habitpaw.app/sitemap.xml
+Sitemap: https://semi-bicer.github.io/HabitPaw/sitemap.xml

@@ -3,7 +3,7 @@
  * Zero-dependency end-to-end API smoke test for HabitPaw backend (Node 20+).
  *
  * Usage:
- *   node deploy/smoke-test.mjs https://habitpaw.app/api
+ *   node deploy/smoke-test.mjs https://habitpaw.harmony.engineer/api
  *   HABITPAW_API_URL=http://127.0.0.1:3001/api node deploy/smoke-test.mjs
  *   node deploy/smoke-test.mjs http://127.0.0.1:3001/api --keep
  */

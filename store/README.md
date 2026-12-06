@@ -32,22 +32,22 @@ Bu klasör, HabitPaw Android uygulamasını Google Play Store'da sıfırdan yay�
 ### 2. İmzalama Anahtarı (Play App Signing) ve AAB Hazırlığı
 - [ ] **Yerel yükleme anahtarı (`~/.habitpaw-release/upload.jks`)**: Bu dosya Play App Signing için **yükleme anahtarıdır (upload key)**. Kesinlikle kaybedilmemeli, repoya konulmamalı ve şifreli/çevrimdışı bir yedek konumda saklanmalıdır.
 - [ ] İlk `.aab` yüklemesinde **Play App Signing**'i etkinleştirin (Google Play dağıtım anahtarını yönetir, yerel `.jks` yükleme anahtarı olur).
-- [ ] Üretim `.aab` dosyasının `EXPO_PUBLIC_API_BASE_URL=https://habitpaw.app/api` (HTTPS) ile derlendiğini ve `mobile/build-output/*.aab` yolunda hazır olduğunu doğrulayın.
-- [ ] `https://habitpaw.app`, `https://habitpaw.app/privacy`, `https://habitpaw.app/terms` ve `https://habitpaw.app/delete-account` adreslerinin canlı ve erişilebilir olduğunu doğrulayın.
+- [ ] Üretim `.aab` dosyasının `EXPO_PUBLIC_API_BASE_URL=https://habitpaw.harmony.engineer/api` (HTTPS) ile derlendiğini ve `mobile/build-output/*.aab` yolunda hazır olduğunu doğrulayın.
+- [ ] `https://semi-bicer.github.io/HabitPaw/`, `https://semi-bicer.github.io/HabitPaw/privacy.html`, `https://semi-bicer.github.io/HabitPaw/terms.html`, `https://semi-bicer.github.io/HabitPaw/delete-account.html` ve `https://habitpaw.harmony.engineer/api/health` adreslerinin canlı ve erişilebilir olduğunu doğrulayın.
 
 ### 3. Uygulama İçeriği Beyanları (App Content)
-- [ ] **Gizlilik Politikası:** `https://habitpaw.app/privacy` girin.
+- [ ] **Gizlilik Politikası:** `https://semi-bicer.github.io/HabitPaw/privacy.html` girin.
 - [ ] **Uygulama Erişimi (`app-access.md`):** "Kısıtlı / oturum açma gerektirir" seçin; canlı demo hesabı oluşturup e-posta/parolayı ve BYOK notunu ekleyin.
 - [ ] **Reklamlar (`content-rating.md`):** **Hayır, uygulamam reklam içermiyor** seçin.
 - [ ] **İçerik Derecelendirmesi (`content-rating.md`):** IARC anketini doldurun (`PEGI 3` / `Everyone`).
 - [ ] **Hedef Kitle (`content-rating.md`):** **13–15, 16–17, 18+** seçin; *Families (Aileler)* programına girmeyin.
-- [ ] **Veri Güvenliği (`data-safety.md`):** Tüm soruları ve `https://habitpaw.app/delete-account` silme bağlantısını girin.
+- [ ] **Veri Güvenliği (`data-safety.md`):** Tüm soruları ve `https://semi-bicer.github.io/HabitPaw/delete-account.html` silme bağlantısını girin.
 - [ ] **Devlet Uygulamaları / Haber / Finans / Sağlık beyanları:** Gerekli standart "uygulanmaz" seçimlerini tamamlayın.
 
 ### 4. Mağaza Listesi ve Görseller
 - [ ] `play/listing-tr.md` ve `play/listing-en.md` metinlerini ilgili dillere yapıştırın.
 - [ ] Kategori olarak **Verimlilik** (*Productivity*) ve en fazla 5 etiketi seçin.
-- [ ] İletişim e-postası `destek@habitpaw.app`, web sitesi `https://habitpaw.app` girin.
+- [ ] İletişim e-postası `habitpaw@harmony.engineer`, web sitesi `https://semi-bicer.github.io/HabitPaw` girin.
 - [ ] `play/icon-512.png` (512×512) ve `play/feature-graphic.png` (1024×500) dosyalarını yükleyin.
 - [ ] `play/screenshots/` içine eklenecek telefon ekran görüntülerini (en az 2, önerilen 4–8 adet; PNG/JPEG, 9:16 dikey önerilir) yükleyin.
 

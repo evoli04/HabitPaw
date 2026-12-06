@@ -46,22 +46,22 @@ Your API key is stored encrypted solely on your device and is never persisted or
 - No ads: Zero ad networks or banners.
 - No third-party trackers: No behavioral analytics or tracking SDKs.
 - No data selling: Your habits and account details are never sold.
-- Full control: Export your data as JSON or permanently delete your account anytime inside the app or at https://habitpaw.app/delete-account.
+- Full control: Export your data as JSON or permanently delete your account anytime inside the app or at https://semi-bicer.github.io/HabitPaw/delete-account.html.
 
 Note: AI-generated habit suggestions are for general organization and motivation only and do not constitute medical or professional advice.
 
-Support: destek@habitpaw.app
-Website: https://habitpaw.app
-Privacy Policy: https://habitpaw.app/privacy
+Support: habitpaw@harmony.engineer
+Website: https://semi-bicer.github.io/HabitPaw
+Privacy Policy: https://semi-bicer.github.io/HabitPaw/privacy.html
 ```
-- Character count: **2187 / 4000** *(verified with python3)*
+- Character count: **2254 / 4000** *(verified with python3)*
 
 ---
 
 ## Category & Store Metadata
 - **Recommended Primary Category:** Productivity (Alternative: Health & Fitness).
 - **Suggested Tags (max 5):** Productivity, Habit Tracker, Self-Improvement, Daily Planner, Health & Fitness.
-- **Contact Email:** `destek@habitpaw.app`
-- **Website:** `https://habitpaw.app`
-- **Privacy Policy URL:** `https://habitpaw.app/privacy`
-- **Account Deletion URL:** `https://habitpaw.app/delete-account`
+- **Contact Email:** `habitpaw@harmony.engineer`
+- **Website:** `https://semi-bicer.github.io/HabitPaw`
+- **Privacy Policy URL:** `https://semi-bicer.github.io/HabitPaw/privacy.html`
+- **Account Deletion URL:** `https://semi-bicer.github.io/HabitPaw/delete-account.html`

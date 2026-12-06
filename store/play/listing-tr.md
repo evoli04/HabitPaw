@@ -44,15 +44,15 @@ API anahtarın yalnızca telefonunun güvenli deposunda (Android Keystore tabanl
 - Reklam yok: Uygulama içinde hiçbir reklam ağı veya banner bulunmaz.
 - İzleyici yok: Üçüncü taraf analitik veya davranışsal takip SDK'ları kullanılmaz.
 - Verilerin satılmaz: Verilerin üçüncü taraflara satılmaz.
-- Tam kontrol: Verilerini JSON olarak dışa aktarabilir, hesabını uygulama içinden (Profil → Hesabı Sil) veya web sitemizden (https://habitpaw.app/delete-account) kalıcı olarak silebilirsin.
+- Tam kontrol: Verilerini JSON olarak dışa aktarabilir, hesabını uygulama içinden (Profil → Hesabı Sil) veya web sitemizden (https://semi-bicer.github.io/HabitPaw/delete-account.html) kalıcı olarak silebilirsin.
 
 Not: Yapay zekâ önerileri yalnızca motivasyon ve rutin düzenleme amaçlıdır; tıbbi veya profesyonel tavsiye niteliği taşımaz.
 
-İletişim ve Destek: destek@habitpaw.app
-Web Sitesi: https://habitpaw.app
-Gizlilik Politikası: https://habitpaw.app/privacy
+İletişim ve Destek: habitpaw@harmony.engineer
+Web Sitesi: https://semi-bicer.github.io/HabitPaw
+Gizlilik Politikası: https://semi-bicer.github.io/HabitPaw/privacy.html
 ```
-- Karakter sayısı: **2423 / 4000** *(python3 ile doğrulandı)*
+- Karakter sayısı: **2490 / 4000** *(python3 ile doğrulandı)*
 
 ---
 
@@ -64,7 +64,7 @@ Gizlilik Politikası: https://habitpaw.app/privacy
   3. Kişisel Gelişim (*Self-Improvement*)
   4. Günlük Planlayıcı (*Daily Planner*)
   5. Sağlık ve Fitness (*Health & Fitness*)
-- **İletişim E-postası:** `destek@habitpaw.app`
-- **Web Sitesi:** `https://habitpaw.app`
-- **Gizlilik Politikası URL:** `https://habitpaw.app/privacy`
-- **Hesap Silme URL:** `https://habitpaw.app/delete-account`
+- **İletişim E-postası:** `habitpaw@harmony.engineer`
+- **Web Sitesi:** `https://semi-bicer.github.io/HabitPaw`
+- **Gizlilik Politikası URL:** `https://semi-bicer.github.io/HabitPaw/privacy.html`
+- **Hesap Silme URL:** `https://semi-bicer.github.io/HabitPaw/delete-account.html`

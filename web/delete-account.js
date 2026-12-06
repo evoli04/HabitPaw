@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  var API_BASE_URL = "https://habitpaw.harmony.engineer/api";
+
   var form = document.getElementById("delete-account-form");
   var emailInput = document.getElementById("email");
   var passwordInput = document.getElementById("password");
@@ -34,7 +36,7 @@
     if (status === 400 || code === "VALIDATION_FAILED" || code === "VALIDATION_ERROR") {
       return "Lütfen geçerli bir e-posta adresi ve parola girin.";
     }
-    return "İşlem tamamlanamadı (HTTP " + status + "). Lütfen daha sonra tekrar deneyin veya destek@habitpaw.app adresine yazın.";
+    return "İşlem tamamlanamadı (HTTP " + status + "). Lütfen daha sonra tekrar deneyin veya habitpaw@harmony.engineer adresine yazın.";
   }
 
   async function parseJsonSafe(res) {
@@ -75,8 +77,9 @@
     submitBtn.textContent = "İşlem yapılıyor...";
 
     try {
-      var loginRes = await fetch("/api/auth/login", {
+      var loginRes = await fetch(API_BASE_URL + "/auth/login", {
         method: "POST",
+        mode: "cors",
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json"
@@ -98,8 +101,9 @@
         return;
       }
 
-      var deleteRes = await fetch("/api/auth/me", {
+      var deleteRes = await fetch(API_BASE_URL + "/auth/me", {
         method: "DELETE",
+        mode: "cors",
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
@@ -122,7 +126,10 @@
         "Hesabınız ve ilişkili tüm verileriniz kalıcı olarak silindi. Yedek kopyalar en fazla 14 gün içinde otomatik olarak temizlenecektir."
       );
     } catch (_networkErr) {
-      showStatus("error", "Sunucuya bağlanılamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.");
+      showStatus(
+        "error",
+        "Sunucuya bağlanılamadı (ağ veya tarayıcı erişim/CORS hatası). İnternet bağlantınızı kontrol edip tekrar deneyin; sorun devam ederse habitpaw@harmony.engineer adresine yazabilirsiniz."
+      );
     } finally {
       if (!submitBtn.hidden) {
         submitBtn.disabled = false;
