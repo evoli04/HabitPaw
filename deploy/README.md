@@ -240,3 +240,15 @@ Beklenen çıktı örneği:
 ✓ auth/me/export (22ms)
 ✓ auth/delete-me (96ms)
 ```
+
+---
+
+## 9. Sorun Giderme
+
+### Caddy `habitpaw-access.log: permission denied` Hatası
+
+`sudo caddy validate` root olarak çalıştığında `/var/log/caddy/habitpaw-access.log` dosyası `root:root` sahipliğiyle oluşursa, `caddy` kullanıcısıyla çalışan Caddy servisi `reload` sırasında `open /var/log/caddy/habitpaw-access.log: permission denied` hatası verebilir. `deploy/server-bootstrap.sh` bu sahipliği doğrulama öncesi ve sonrası otomatik olarak `caddy:caddy` (`640`) yapar; hata yine de elle görülürse şu komutlarla onarılabilir:
+
+```bash
+sudo chown caddy:caddy /var/log/caddy/habitpaw-access.log && sudo systemctl reload caddy
+```

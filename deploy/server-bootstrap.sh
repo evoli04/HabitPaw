@@ -198,7 +198,30 @@ done
 CADDYFILE="/etc/caddy/Caddyfile"
 SITES_DIR="/etc/caddy/sites"
 SITE_DEST="${SITES_DIR}/habitpaw.caddy"
+CADDY_ACCESS_LOG="/var/log/caddy/habitpaw-access.log"
 IMPORT_LINE="import /etc/caddy/sites/*.caddy"
+
+ensure_caddy_access_log() {
+  if id -u caddy >/dev/null 2>&1; then
+    if ! sudo test -e "$CADDY_ACCESS_LOG"; then
+      sudo install -m 640 -o caddy -g caddy /dev/null "$CADDY_ACCESS_LOG"
+    else
+      sudo chown caddy:caddy "$CADDY_ACCESS_LOG"
+      sudo chmod 640 "$CADDY_ACCESS_LOG"
+    fi
+  fi
+}
+
+restore_caddy_config() {
+  if [[ -n "$caddyfile_backup" ]]; then
+    sudo mv -f "$caddyfile_backup" "$CADDYFILE"
+  fi
+  if [[ "$had_site_file" == "false" ]]; then
+    sudo rm -f "$SITE_DEST"
+  elif [[ -n "$site_backup" ]]; then
+    sudo install -m 644 "$site_backup" "$SITE_DEST"
+  fi
+}
 
 sudo install -d -m 755 "$SITES_DIR"
 
@@ -248,20 +271,23 @@ else
   echo "   $CADDYFILE already contains '$IMPORT_LINE'"
 fi
 
+ensure_caddy_access_log
+
 if ! sudo caddy validate --config "$CADDYFILE" --adapter caddyfile; then
   echo "ERROR: caddy validate failed; restoring previous Caddy configuration" >&2
-  if [[ -n "$caddyfile_backup" ]]; then
-    sudo mv -f "$caddyfile_backup" "$CADDYFILE"
-  fi
-  if [[ "$had_site_file" == "false" ]]; then
-    sudo rm -f "$SITE_DEST"
-  elif [[ -n "$site_backup" ]]; then
-    sudo install -m 644 "$site_backup" "$SITE_DEST"
-  fi
+  restore_caddy_config
   exit 1
 fi
 
-sudo systemctl reload caddy
+ensure_caddy_access_log
+
+if ! sudo systemctl reload caddy; then
+  echo "ERROR: caddy reload failed; restoring previous Caddy configuration" >&2
+  restore_caddy_config
+  echo "==> Recent Caddy journal logs:" >&2
+  sudo journalctl -u caddy -n 20 --no-pager >&2 || true
+  exit 1
+fi
 
 # f) Configure dedicated logrotate rule for habitpaw-backend only (never touch Harmony or global pm2-logrotate)
 echo "==> Configuring /etc/logrotate.d/habitpaw-pm2"
