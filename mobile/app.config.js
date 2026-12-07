@@ -16,8 +16,17 @@ module.exports = ({ config } = {}) => {
     ]);
   }
 
+  const updateChannel = process.env.HABITPAW_UPDATE_CHANNEL?.trim() || 'production';
+
   return {
     ...base,
     plugins,
+    updates: {
+      ...(base.updates || {}),
+      requestHeaders: {
+        ...(base.updates?.requestHeaders || {}),
+        'expo-channel-name': updateChannel,
+      },
+    },
   };
 };

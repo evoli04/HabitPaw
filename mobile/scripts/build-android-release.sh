@@ -13,17 +13,21 @@ fi
 ALLOW_CLEARTEXT="${HABITPAW_ALLOW_CLEARTEXT:-0}"
 if [[ "$ALLOW_CLEARTEXT" == "1" ]]; then
   BUILD_FLAVOR="localtest"
+  DEFAULT_UPDATE_CHANNEL="localtest"
   if [[ "$API_URL" != https://* && "$API_URL" != http://* ]]; then
     echo "Hata: API_URL https:// veya http:// ile baslamalidir." >&2
     exit 1
   fi
 else
   BUILD_FLAVOR="prod"
+  DEFAULT_UPDATE_CHANNEL="production"
   if [[ "$API_URL" != https://* ]]; then
     echo "Hata: Normal derlemede API_URL https:// ile baslamalidir (yerel test icin HABITPAW_ALLOW_CLEARTEXT=1 kullanin)." >&2
     exit 1
   fi
 fi
+
+UPDATE_CHANNEL="${UPDATE_CHANNEL:-$DEFAULT_UPDATE_CHANNEL}"
 
 if [[ -n "${HABITPAW_JAVA_HOME:-}" ]]; then
   JAVA_HOME="$HABITPAW_JAVA_HOME"
@@ -121,10 +125,11 @@ if [[ -n "$ABI_TARGET" ]]; then
   GRADLE_ARCH_ARGS=("-PreactNativeArchitectures=${ABI_TARGET}")
 fi
 
-echo "Derleme basliyor: version=$APP_VERSION versionCode=$VERSION_CODE flavor=$BUILD_FLAVOR abi=${ABI_TARGET:-all} API_URL=$API_URL"
+echo "Derleme basliyor: version=$APP_VERSION versionCode=$VERSION_CODE flavor=$BUILD_FLAVOR channel=$UPDATE_CHANNEL abi=${ABI_TARGET:-all} API_URL=$API_URL"
 
 cd "$MOBILE_DIR"
 export EXPO_PUBLIC_API_BASE_URL="$API_URL"
+export HABITPAW_UPDATE_CHANNEL="$UPDATE_CHANNEL"
 export NODE_ENV=production
 
 PKG_JSON="$MOBILE_DIR/package.json"

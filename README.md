@@ -272,6 +272,25 @@ ABI=arm64-v8a API_URL=https://habitpaw.harmony.engineer/api bash mobile/scripts/
 HABITPAW_ALLOW_CLEARTEXT=1 API_URL=http://10.0.2.2:3000/api bash mobile/scripts/build-android-release.sh
 ```
 
+## 🔄 Güncelleme yayınlama (EAS Update)
+
+Yerel derlemelerde kanal adı (`updates.requestHeaders["expo-channel-name"]`) derleme sırasında gömülür (`production` varsayılan; `HABITPAW_ALLOW_CLEARTEXT=1` için `localtest`; `UPDATE_CHANNEL` ile geçersiz kılınabilir).
+
+```bash
+# Preview kanalı (test ekibi APK'sı ve iPhone Expo Go önizlemesi için)
+cd mobile && npm run update:preview -- --message "Kısa açıklama"
+
+# Production kanalı (canlı APK ve Google Play kullanıcıları için)
+cd mobile && npm run update:production -- --message "Kısa açıklama"
+
+# Preview kanalına bağlı APK derlemek için:
+UPDATE_CHANNEL=preview ABI=arm64-v8a API_URL=https://habitpaw.harmony.engineer/api bash mobile/scripts/build-android-release.sh
+```
+
+* **Kanallar:** `production` (canlı sürüm), `preview` (test / Expo Go önizleme), `development` (dev client), `localtest` (yerel HTTP test derlemeleri — OTA almaz). `update:*` betikleri yerel `.env` dosyalarını devre dışı bırakıp (`EXPO_NO_DOTENV=1`) pakete `https://habitpaw.harmony.engineer/api` adresini gömer.
+* **`runtimeVersion` (`appVersion`):** OTA güncellemeleri yalnızca aynı `expo.version` değerine sahip kurulumlara uygulanır. `mobile/app.json` içindeki `version` değiştiğinde veya yeni native modül/izin eklendiğinde yeni APK/AAB kurulmalıdır.
+* **iPhone'da Expo Go ile önizleme:** `update:preview` yayınlandıktan sonra bilgisayarda Metro açık olmadan `expo.dev` proje panelindeki (`@semibicer/habitpaw`) **Preview** güncellemesinin QR kodunu iPhone'daki Expo Go uygulamasıyla okutarak güncellemeyi doğrudan açabilirsiniz.
+
 ---
 
 # 🚢 Canlıya Alma (Production) ve Güvenlik Notları

@@ -24,6 +24,7 @@
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",
+    "expo-updates": "~58.0.23",
     "react": "19.3.0",
     "react-hook-form": "^7.83.0",
     "react-native": "0.88.1",
@@ -37,7 +38,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "update:preview": "EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_BASE_URL=https://habitpaw.harmony.engineer/api npx -y eas-cli@28.2.0 update --channel preview --environment preview --platform all",
+    "update:production": "EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_BASE_URL=https://habitpaw.harmony.engineer/api npx -y eas-cli@28.2.0 update --channel production --environment production --platform all"
   },
   "private": true
 }

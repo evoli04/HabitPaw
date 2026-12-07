@@ -20,6 +20,7 @@ import { ShopProvider } from './src/contexts/ShopContext';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 import { useAppTheme } from './src/hooks/useAppTheme';
 import { useAuth } from './src/hooks/useAuth';
+import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import RootNavigator from './src/navigation/RootNavigator';
 import {
   dismissUpdateVersion,
@@ -60,6 +61,7 @@ function AppContent() {
 }
 
 function AppStatusWrapper({ isDark }) {
+  useOtaUpdates();
   const isOffline = useOfflineStatus();
   const appStateRef = useRef(AppState.currentState);
   const [appConfig, setAppConfig] = useState(null);

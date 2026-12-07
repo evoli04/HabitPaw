@@ -149,6 +149,11 @@ Bu belge, HabitPaw'ın geliştirme ortamından canlı yayına (`https://semi-bic
   API_URL=https://habitpaw.harmony.engineer/api bash mobile/scripts/build-android-release.sh
   ```
   Üretilen `mobile/build-output/*.aab` paketini Play Console'a yükleyin.
+- [ ] **OTA güncelleme yayınlama (EAS Update):** Native değişiklik veya `expo.version` artışı olmadan yalnızca JS/varlık güncellemelerini yayınlamak için (yeni native sürümde `runtimeVersion` politikası `appVersion` olduğu için yeni APK/AAB gerekir):
+  ```bash
+  cd mobile && npm run update:preview -- --message "Kısa güncelleme notu"
+  cd mobile && npm run update:production -- --message "Kısa güncelleme notu"
+  ```
 
 ---
 

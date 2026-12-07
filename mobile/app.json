@@ -60,6 +60,20 @@
         }
       ],
       "expo-secure-store"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bfc7aabe-5ee5-4819-a98a-0f48150a7b36"
+      }
+    },
+    "owner": "semibicer",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bfc7aabe-5ee5-4819-a98a-0f48150a7b36",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
