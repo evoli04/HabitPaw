@@ -31,7 +31,8 @@ module.exports = ({ config } = {}) => {
   };
 
   if (process.env.HABITPAW_EXPO_GO_UPDATE === '1') {
-    delete nextConfig.runtimeVersion;
+    const expoMajor = require('expo/package.json').version.split('.')[0];
+    nextConfig.runtimeVersion = `exposdk:${expoMajor}.0.0`;
   }
 
   return nextConfig;
