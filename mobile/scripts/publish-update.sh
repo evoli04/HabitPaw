@@ -27,6 +27,7 @@ cd "$MOBILE_DIR"
 
 export EXPO_NO_DOTENV=1
 export EXPO_PUBLIC_API_BASE_URL="https://habitpaw.harmony.engineer/api"
+export NODE_OPTIONS="${NODE_OPTIONS:+${NODE_OPTIONS} }--no-network-family-autoselection --dns-result-order=ipv4first"
 
 echo "[1/2] APK/AAB runtime (appVersion) icin '$CHANNEL' kanalina guncelleme yayinlaniyor..."
 npx -y eas-cli@28.2.0 update \
