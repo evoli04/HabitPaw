@@ -1,11 +1,21 @@
 import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, Image, Modal, Pressable, Text, View } from 'react-native';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  Easing,
+  Image,
+  Modal,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import CoinIcon from '../coins/CoinIcon';
 import { createStyles } from './CelebrationPopup.styles';
 
-export default function CelebrationPopup({
+function CelebrationPopup({
   visible,
   habitTitle,
   rewardAmount,
@@ -18,10 +28,11 @@ export default function CelebrationPopup({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const isFocused = useSafeIsFocused();
   const [reduceMotion, setReduceMotion] = useState(false);
-  const opacity = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(0.72)).current;
-  const translateY = useRef(new Animated.Value(24)).current;
-  const rotate = useRef(new Animated.Value(0)).current;
+  const progressRef = useRef(null);
+  if (!progressRef.current) {
+    progressRef.current = new Animated.Value(0);
+  }
+  const progress = progressRef.current;
 
   useEffect(() => {
     let mounted = true;
@@ -40,52 +51,58 @@ export default function CelebrationPopup({
   }, []);
 
   useEffect(() => {
-    if (!visible) return undefined;
-
-    if (!isFocused || reduceMotion) {
-      opacity.setValue(1);
-      scale.setValue(1);
-      translateY.setValue(0);
-      rotate.setValue(0);
+    if (!visible) {
+      progress.stopAnimation();
+      progress.setValue(0);
       return undefined;
     }
 
-    opacity.setValue(0);
-    scale.setValue(0.72);
-    translateY.setValue(24);
-    rotate.setValue(0);
+    if (!isFocused || reduceMotion) {
+      progress.stopAnimation();
+      progress.setValue(1);
+      return undefined;
+    }
 
-    const entrance = Animated.parallel([
-      Animated.timing(opacity, { toValue: 1, duration: 220, useNativeDriver: true }),
-      Animated.spring(scale, { toValue: 1, friction: 5, tension: 80, useNativeDriver: true }),
-      Animated.spring(translateY, { toValue: 0, friction: 6, tension: 70, useNativeDriver: true }),
-    ]);
-    const celebration = Animated.loop(
-      Animated.sequence([
-        Animated.parallel([
-          Animated.timing(translateY, { toValue: -10, duration: 320, useNativeDriver: true }),
-          Animated.timing(rotate, { toValue: 1, duration: 320, useNativeDriver: true }),
-        ]),
-        Animated.parallel([
-          Animated.timing(translateY, { toValue: 0, duration: 320, useNativeDriver: true }),
-          Animated.timing(rotate, { toValue: 0, duration: 320, useNativeDriver: true }),
-        ]),
-      ]),
-    );
+    progress.stopAnimation();
+    progress.setValue(0);
 
-    entrance.start(({ finished }) => {
-      if (finished) celebration.start();
+    const entrance = Animated.timing(progress, {
+      toValue: 1,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
     });
+
+    entrance.start();
     return () => {
       entrance.stop();
-      celebration.stop();
     };
-  }, [isFocused, opacity, reduceMotion, rotate, scale, translateY, visible]);
+  }, [isFocused, progress, reduceMotion, visible]);
 
-  const rotation = rotate.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['-2deg', '2deg'],
-  });
+  const cardAnimatedStyle = useMemo(
+    () => ({
+      opacity: progress.interpolate({
+        inputRange: [0, 0.65, 1],
+        outputRange: [0, 1, 1],
+        extrapolate: 'clamp',
+      }),
+      transform: [
+        {
+          translateY: progress.interpolate({
+            inputRange: [0, 1],
+            outputRange: [18, 0],
+          }),
+        },
+        {
+          scale: progress.interpolate({
+            inputRange: [0, 0.75, 1],
+            outputRange: [0.82, 1.03, 1],
+          }),
+        },
+      ],
+    }),
+    [progress],
+  );
 
   const isClaimed = Boolean(claimedResult);
   const alreadyClaimed = Boolean(claimedResult?.alreadyClaimed || (isClaimed && claimedResult.awarded <= 0));
@@ -106,17 +123,15 @@ export default function CelebrationPopup({
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={claiming ? undefined : onClose}>
       <View style={styles.backdrop}>
-        <Animated.View style={[styles.card, { opacity, transform: [{ translateY }, { scale }] }]}>
+        <Animated.View style={[styles.card, cardAnimatedStyle]}>
           <Text style={[styles.confetti, styles.confettiLeft]}>✦</Text>
           <Text style={[styles.confetti, styles.confettiRight]}>★</Text>
           <Text style={[styles.confetti, styles.confettiTop]}>✧</Text>
-          <Animated.View style={{ transform: [{ rotate: rotation }] }}>
-            <Image
-              source={require('../../../assets/cats/celebratingcat.png')}
-              resizeMode="contain"
-              style={styles.cat}
-            />
-          </Animated.View>
+          <Image
+            source={require('../../../assets/cats/celebratingcat.png')}
+            resizeMode="contain"
+            style={styles.cat}
+          />
           <View style={styles.copy}>
             <Text style={styles.title}>{titleText}</Text>
             <Text numberOfLines={3} style={styles.message}>
@@ -167,3 +182,5 @@ export default function CelebrationPopup({
     </Modal>
   );
 }
+
+export default memo(CelebrationPopup);

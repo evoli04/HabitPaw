@@ -86,7 +86,7 @@ export default function HomeScreen({ navigation }) {
     refetchCoins().catch(() => undefined);
   }, [allHabitsQuery, refetchCoins, todayQuery]);
 
-  const collectReward = async () => {
+  const collectReward = useCallback(async () => {
     if (!celebration || claimingReward) return;
     setClaimingReward(true);
     try {
@@ -102,7 +102,7 @@ export default function HomeScreen({ navigation }) {
     } finally {
       setClaimingReward(false);
     }
-  };
+  }, [celebration, claimReward, claimingReward, closeCelebration, showDialog]);
 
   if (todayQuery.isLoading) return <LoadingScreen message="Bugünün alışkanlıkları hazırlanıyor…" />;
 
