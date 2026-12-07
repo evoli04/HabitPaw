@@ -18,7 +18,7 @@ module.exports = ({ config } = {}) => {
 
   const updateChannel = process.env.HABITPAW_UPDATE_CHANNEL?.trim() || 'production';
 
-  return {
+  const nextConfig = {
     ...base,
     plugins,
     updates: {
@@ -29,4 +29,10 @@ module.exports = ({ config } = {}) => {
       },
     },
   };
+
+  if (process.env.HABITPAW_EXPO_GO_UPDATE === '1') {
+    delete nextConfig.runtimeVersion;
+  }
+
+  return nextConfig;
 };

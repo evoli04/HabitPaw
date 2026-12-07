@@ -39,8 +39,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "update:preview": "EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_BASE_URL=https://habitpaw.harmony.engineer/api npx -y eas-cli@28.2.0 update --channel preview --environment preview --platform all",
-    "update:production": "EXPO_NO_DOTENV=1 EXPO_PUBLIC_API_BASE_URL=https://habitpaw.harmony.engineer/api npx -y eas-cli@28.2.0 update --channel production --environment production --platform all"
+    "update:preview": "bash scripts/publish-update.sh preview",
+    "update:production": "bash scripts/publish-update.sh production"
   },
   "private": true
 }
