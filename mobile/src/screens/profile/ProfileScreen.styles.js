@@ -91,6 +91,17 @@ export const createStyles = (colors) =>
     radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
     themeOptionText: { ...typography.caption, color: colors.textSecondary, fontWeight: '600' },
     themeOptionTextSelected: { color: colors.primary },
+    switchRow: {
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+      paddingVertical: spacing.xs,
+    },
+    switchCopy: { flex: 1, gap: 2 },
+    switchLabel: { ...typography.label, color: colors.textPrimary },
+    switchHint: { ...typography.caption, color: colors.textSecondary },
     versionText: {
       ...typography.caption,
       color: colors.textSecondary,

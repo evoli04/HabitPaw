@@ -52,9 +52,36 @@ export function CoinProvider({ children, userId }) {
           ? prev
           : [...prev.filter((item) => item.startsWith(`${today}:`)), claimKey],
       );
-      queryClient.setQueryData(['coins', userId], (prev) =>
-        prev ? { ...prev, balance: data.balance } : prev,
-      );
+      queryClient.setQueryData(['coins', userId], (prev) => {
+        if (!prev) return prev;
+        const existingTx = Array.isArray(prev.recentTransactions) ? prev.recentTransactions : [];
+        const hasTodayTx = existingTx.some(
+          (tx) =>
+            tx.type === 'habit_reward' &&
+            tx.habitId === habitId &&
+            tx.rewardDate === today,
+        );
+        const nextTransactions =
+          data?.awarded > 0 && !hasTodayTx
+            ? [
+                {
+                  id: `optimistic-${today}-${habitId}`,
+                  amount: data.awarded,
+                  type: 'habit_reward',
+                  habitId,
+                  rewardDate: today,
+                  shopItemId: null,
+                  createdAt: new Date().toISOString(),
+                },
+                ...existingTx,
+              ]
+            : existingTx;
+        return {
+          ...prev,
+          balance: data.balance,
+          recentTransactions: nextTransactions,
+        };
+      });
       queryClient.invalidateQueries({ queryKey: ['coins'] });
       queryClient.invalidateQueries({ queryKey: ['shop'] });
     },
@@ -84,6 +111,19 @@ export function CoinProvider({ children, userId }) {
     [recentTransactions, sessionClaimKeys],
   );
 
+  const getTodayCoins = useCallback(() => {
+    const wallet = queryClient.getQueryData(['coins', userId]);
+    const list = Array.isArray(wallet?.recentTransactions) ? wallet.recentTransactions : [];
+    const today = localTodayKey();
+    return list.reduce(
+      (sum, tx) =>
+        tx.type === 'habit_reward' && tx.rewardDate === today
+          ? sum + (typeof tx.amount === 'number' ? tx.amount : 0)
+          : sum,
+      0,
+    );
+  }, [queryClient, userId]);
+
   const claimReward = useCallback(
     (habitId) => claimMutation.mutateAsync(habitId),
     [claimMutation],
@@ -101,11 +141,13 @@ export function CoinProvider({ children, userId }) {
       refetch: walletQuery.refetch,
       canClaim,
       claimReward,
+      getTodayCoins,
     }),
     [
       balance,
       canClaim,
       claimReward,
+      getTodayCoins,
       habitReward,
       ready,
       recentTransactions,

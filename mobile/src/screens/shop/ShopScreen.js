@@ -10,6 +10,7 @@ import CoinIcon from '../../components/coins/CoinIcon';
 import { useAppDialog } from '../../contexts/DialogContext';
 import { useShop } from '../../contexts/ShopContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { feedback } from '../../services/feedback';
 import { createStyles } from './ShopScreen.styles';
 
 export default function ShopScreen() {
@@ -75,6 +76,7 @@ export default function ShopScreen() {
             setBusyItemId(item.id);
             try {
               await purchaseItem(item.id);
+              feedback.purchaseSuccess();
               try {
                 await equipItem(item.id);
                 showDialog({

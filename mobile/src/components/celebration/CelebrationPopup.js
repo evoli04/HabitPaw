@@ -2,7 +2,6 @@ import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   Animated,
   Easing,
   Image,
@@ -17,11 +16,11 @@ import { createStyles } from './CelebrationPopup.styles';
 
 function CelebrationPopup({
   visible,
-  habitTitle,
-  rewardAmount,
-  claimedResult = null,
-  claiming = false,
-  onClaim,
+  type = 'day-complete',
+  todayCoins = null,
+  days = null,
+  customTitle = null,
+  customMessage = null,
   onClose,
 }) {
   const { colors } = useAppTheme();
@@ -104,24 +103,24 @@ function CelebrationPopup({
     [progress],
   );
 
-  const isClaimed = Boolean(claimedResult);
-  const alreadyClaimed = Boolean(claimedResult?.alreadyClaimed || (isClaimed && claimedResult.awarded <= 0));
-  const titleText = !isClaimed
-    ? 'Harika iş! 🎉'
-    : alreadyClaimed
-      ? 'Ödül zaten alındı'
-      : `+${claimedResult.awarded} Coin! 🎉`;
-  const messageText = !isClaimed
-    ? habitTitle
-      ? `“${habitTitle}” tamamlandı.`
-      : 'Alışkanlığını tamamladın.'
-    : alreadyClaimed
-      ? 'Bu alışkanlığın bugünkü coin ödülünü daha önce toplamıştın.'
-      : `Ödülün hesabına eklendi. Güncel bakiyen: ${claimedResult.balance} coin.`;
-  const claimLabel = rewardAmount != null ? `${rewardAmount} Coin Al` : 'Ödülü Al';
+  // streak-milestone will be connected in step 3.
+  const isStreakMilestone = type === 'streak-milestone';
+  const titleText =
+    customTitle ||
+    (isStreakMilestone
+      ? days != null
+        ? `${days} Günlük Seri! 🔥`
+        : 'Harika Seri! 🔥'
+      : 'Günün tamamlandı! 🎉');
+  const messageText =
+    customMessage ||
+    (isStreakMilestone
+      ? 'Düzenli adımlarınla büyük bir seri yakaladın.'
+      : 'Bugünkü tüm alışkanlıklarını tamamladın.');
+  const showTodayCoins = !isStreakMilestone && typeof todayCoins === 'number' && todayCoins > 0;
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={claiming ? undefined : onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         <Animated.View style={[styles.card, cardAnimatedStyle]}>
           <Text style={[styles.confetti, styles.confettiLeft]}>✦</Text>
@@ -137,49 +136,25 @@ function CelebrationPopup({
             <Text numberOfLines={3} style={styles.message}>
               {messageText}
             </Text>
+            {showTodayCoins ? (
+              <View style={styles.coinPill}>
+                <CoinIcon size={24} />
+                <Text maxFontSizeMultiplier={1.35} style={styles.coinPillText}>
+                  Bugün +{todayCoins} Coin kazandın
+                </Text>
+              </View>
+            ) : null}
             <Text style={styles.hint}>Paw seninle gurur duyuyor!</Text>
-            {isClaimed ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Kutlama penceresini kapat"
-                onPress={onClose}
-                style={({ pressed }) => [styles.claimButton, pressed && styles.claimButtonPressed]}
-              >
-                <Text selectable={false} style={styles.claimButtonText}>Tamam</Text>
-              </Pressable>
-            ) : (
-              <>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={claimLabel}
-                  disabled={claiming}
-                  onPress={onClaim}
-                  style={({ pressed }) => [styles.claimButton, pressed && styles.claimButtonPressed]}
-                >
-                  {claiming ? (
-                    <ActivityIndicator color={colors.onPrimary} />
-                  ) : (
-                    <>
-                      <CoinIcon size={30} />
-                      <Text maxFontSizeMultiplier={1.35} selectable={false} style={styles.claimButtonText}>
-                        {claimLabel}
-                      </Text>
-                    </>
-                  )}
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Şimdi değil"
-                  disabled={claiming}
-                  onPress={onClose}
-                  style={({ pressed }) => [styles.dismissButton, pressed && styles.dismissButtonPressed]}
-                >
-                  <Text maxFontSizeMultiplier={1.35} selectable={false} style={styles.dismissButtonText}>
-                    Şimdi değil
-                  </Text>
-                </Pressable>
-              </>
-            )}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kutlama penceresini kapat"
+              onPress={onClose}
+              style={({ pressed }) => [styles.claimButton, pressed && styles.claimButtonPressed]}
+            >
+              <Text maxFontSizeMultiplier={1.35} selectable={false} style={styles.claimButtonText}>
+                Tamam
+              </Text>
+            </Pressable>
           </View>
         </Animated.View>
       </View>

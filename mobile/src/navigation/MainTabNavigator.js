@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Text } from 'react-native';
@@ -10,6 +10,7 @@ import ProgressScreen from '../screens/progress/ProgressScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import { useAppTheme } from '../hooks/useAppTheme';
 import AiHabitAssistant from '../components/ai/AiHabitAssistant';
+import { feedback } from '../services/feedback';
 import { layout } from '../theme/spacing';
 
 const Tab = createBottomTabNavigator();
@@ -27,6 +28,7 @@ export default function MainTabNavigator() {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const [activeTab, setActiveTab] = useState(ROUTES.HOME);
+  const lastTabRef = useRef(ROUTES.HOME);
   const showAiAssistant = AI_VISIBLE_TABS.has(activeTab);
 
   return (
@@ -34,7 +36,13 @@ export default function MainTabNavigator() {
       <Tab.Navigator
         initialRouteName={ROUTES.HOME}
         screenListeners={({ route }) => ({
-          focus: () => setActiveTab(route.name),
+          focus: () => {
+            if (lastTabRef.current !== route.name) {
+              lastTabRef.current = route.name;
+              feedback.selection();
+            }
+            setActiveTab(route.name);
+          },
         })}
         screenOptions={({ route }) => {
           const config = tabOptions[route.name];

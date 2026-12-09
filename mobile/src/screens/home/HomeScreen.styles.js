@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { spacing } from '../../theme/spacing';
+import { layout, radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors, compact) => StyleSheet.create({
@@ -31,4 +31,36 @@ export const createStyles = (colors, compact) => StyleSheet.create({
   },
   list: { gap: spacing.sm },
   error: { ...typography.caption, color: colors.danger, textAlign: 'center' },
+  claimErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: colors.surface,
+  },
+  claimErrorText: {
+    ...typography.caption,
+    color: colors.danger,
+    flex: 1,
+    fontWeight: '600',
+  },
+  retryButton: {
+    minHeight: layout.minTouchTarget,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primaryButton,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  retryButtonPressed: { opacity: 0.78 },
+  retryButtonText: {
+    ...typography.caption,
+    color: colors.onPrimary,
+    fontWeight: '700',
+  },
 });

@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import CatCharacter from '../../components/cat/CatCharacter';
 import CoinIcon from '../../components/coins/CoinIcon';
 import AppBackground from '../../components/common/AppBackground';
@@ -12,6 +12,7 @@ import { PRIVACY_URL, TERMS_URL, openExternalUrl } from '../../constants/legal';
 import { ROUTES } from '../../constants/routes';
 import { useCoins } from '../../contexts/CoinContext';
 import { useAppDialog } from '../../contexts/DialogContext';
+import { useFeedback } from '../../contexts/FeedbackContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAuth } from '../../hooks/useAuth';
 import { useTabScrollPadding } from '../../hooks/useTabScrollPadding';
@@ -41,6 +42,7 @@ export default function ProfileScreen({ navigation }) {
   const { showDialog } = useAppDialog();
   const { user, signOut } = useAuth();
   const { colors, preference, setThemePreference } = useAppTheme();
+  const { soundEnabled, hapticsEnabled, setSoundEnabled, setHapticsEnabled, feedback } = useFeedback();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { scrollBottomPadding } = useTabScrollPadding({ hasAiButton: false });
   const [loading, setLoading] = useState(false);
@@ -156,7 +158,12 @@ export default function ProfileScreen({ navigation }) {
                     accessibilityRole="radio"
                     accessibilityLabel={`${option.label} tema`}
                     accessibilityState={{ selected, checked: selected }}
-                    onPress={() => setThemePreference(option.value)}
+                    onPress={() => {
+                      if (option.value !== preference) {
+                        feedback.selection();
+                        setThemePreference(option.value);
+                      }
+                    }}
                     style={({ pressed }) => [
                       styles.themeOption,
                       selected && styles.themeOptionSelected,
@@ -175,6 +182,40 @@ export default function ProfileScreen({ navigation }) {
                   </Pressable>
                 );
               })}
+            </View>
+            <View style={styles.menuDivider} />
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={styles.switchLabel}>Ses efektleri</Text>
+                <Text style={styles.switchHint}>Tamamlama, ödül ve kutlama sesleri</Text>
+              </View>
+              <Switch
+                accessibilityRole="switch"
+                accessibilityLabel="Ses efektleri"
+                accessibilityState={{ checked: soundEnabled }}
+                value={soundEnabled}
+                onValueChange={setSoundEnabled}
+                trackColor={{ false: colors.disabled, true: colors.primary }}
+                thumbColor={colors.white}
+                ios_backgroundColor={colors.disabled}
+              />
+            </View>
+            <View style={styles.menuDivider} />
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={styles.switchLabel}>Titreşim</Text>
+                <Text style={styles.switchHint}>Dokunsal geri bildirim</Text>
+              </View>
+              <Switch
+                accessibilityRole="switch"
+                accessibilityLabel="Titreşim"
+                accessibilityState={{ checked: hapticsEnabled }}
+                value={hapticsEnabled}
+                onValueChange={setHapticsEnabled}
+                trackColor={{ false: colors.disabled, true: colors.primary }}
+                thumbColor={colors.white}
+                ios_backgroundColor={colors.disabled}
+              />
             </View>
           </View>
           <View style={styles.menuCard}>

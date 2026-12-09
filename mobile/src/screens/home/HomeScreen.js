@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import AppBackground from '../../components/common/AppBackground';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
@@ -8,14 +8,14 @@ import LoadingScreen from '../../components/common/LoadingScreen';
 import ScreenTopBar from '../../components/common/ScreenTopBar';
 import CatCharacter from '../../components/cat/CatCharacter';
 import CatMoodMessage from '../../components/cat/CatMoodMessage';
-import CelebrationPopup from '../../components/celebration/CelebrationPopup';
 import DailyProgressCard from '../../components/habits/DailyProgressCard';
 import HabitActionButton from '../../components/habits/HabitActionButton';
 import HabitCard from '../../components/habits/HabitCard';
 import { ROUTES } from '../../constants/routes';
 import { useAuth } from '../../hooks/useAuth';
-import { useAppDialog } from '../../contexts/DialogContext';
+import { useCelebration } from '../../contexts/CelebrationContext';
 import { completeHabit, getHabits, getTodayHabits, uncompleteHabit } from '../../services/habitService';
+import { feedback } from '../../services/feedback';
 import { getCatMood } from '../../utils/catMood';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useTabScrollPadding } from '../../hooks/useTabScrollPadding';
@@ -28,17 +28,16 @@ import { createStyles } from './HomeScreen.styles';
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
   const { colors } = useAppTheme();
-  const { showDialog } = useAppDialog();
   const { width, height } = useWindowDimensions();
   const compact = width < 360 || height < 700;
   const styles = useMemo(() => createStyles(colors, compact), [colors, compact]);
   const { scrollBottomPadding } = useTabScrollPadding({ hasAiButton: true });
   const queryClient = useQueryClient();
   const [activeId, setActiveId] = useState(null);
-  const [celebration, setCelebration] = useState(null);
-  const closeCelebration = useCallback(() => setCelebration(null), []);
-  const [claimingReward, setClaimingReward] = useState(false);
-  const { canClaim, claimReward, habitReward, refetch: refetchCoins } = useCoins();
+  const [claimError, setClaimError] = useState(null);
+  const [retryingClaim, setRetryingClaim] = useState(false);
+  const { canClaim, claimReward, getTodayCoins, refetch: refetchCoins } = useCoins();
+  const { celebrate } = useCelebration();
   const todayQuery = useQuery({ queryKey: ['habits', 'today'], queryFn: getTodayHabits });
   const allHabitsQuery = useQuery({ queryKey: ['habits'], queryFn: getHabits });
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
@@ -46,14 +45,63 @@ export default function HomeScreen({ navigation }) {
     mutationFn: ({ id, completed }) => (completed ? uncompleteHabit(id) : completeHabit(id)),
     onSettled: () => setActiveId(null),
     onSuccess: async (_response, variables) => {
-      if (!variables.completed && canClaim(variables.id)) {
-        setCelebration({ id: variables.id, title: variables.title, result: null });
+      if (variables.completed) {
+        feedback.habitUncompleted();
+        setClaimError((current) => (current?.habitId === variables.id ? null : current));
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
+          queryClient.invalidateQueries({ queryKey: ['habits'] }),
+          queryClient.invalidateQueries({ queryKey: ['progress'] }),
+        ]);
+        return;
       }
+
+      const completedAt = Date.now();
+      feedback.habitCompleted();
+      setClaimError((current) => (current?.habitId === variables.id ? null : current));
+
+      const shouldClaim = canClaim(variables.id);
+      let claimResult = null;
+      let claimFailed = false;
+
+      const claimPromise = shouldClaim
+        ? claimReward(variables.id)
+            .then((result) => {
+              claimResult = result;
+            })
+            .catch((error) => {
+              claimFailed = true;
+              setClaimError({
+                habitId: variables.id,
+                message: error?.message || 'Coin ödülü alınamadı.',
+              });
+            })
+        : Promise.resolve();
+
       await Promise.all([
+        claimPromise,
         queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
         queryClient.invalidateQueries({ queryKey: ['habits'] }),
         queryClient.invalidateQueries({ queryKey: ['progress'] }),
       ]);
+
+      const updatedToday = queryClient.getQueryData(['habits', 'today']);
+      const listToCheck = Array.isArray(updatedToday) ? updatedToday : [];
+      const reachedFullDay =
+        listToCheck.length > 0 && listToCheck.every((habit) => habit.completedToday);
+
+      let didCelebrate = false;
+      if (reachedFullDay) {
+        didCelebrate = await celebrate({
+          type: 'day-complete',
+          todayCoins: getTodayCoins(),
+        });
+      }
+
+      if (!didCelebrate && !claimFailed && claimResult?.awarded > 0 && !claimResult?.alreadyClaimed) {
+        const remainingDelay = Math.max(0, 200 - (Date.now() - completedAt));
+        feedback.coinsEarned(remainingDelay);
+      }
     },
   });
 
@@ -84,37 +132,28 @@ export default function HomeScreen({ navigation }) {
     refetchCoins().catch(() => undefined);
   }, [allHabitsQuery, refetchCoins, todayQuery]);
 
-  const collectReward = useCallback(async () => {
-    if (!celebration || claimingReward) return;
-    setClaimingReward(true);
+  const retryClaim = useCallback(async () => {
+    if (!claimError || retryingClaim) return;
+    setRetryingClaim(true);
     try {
-      const result = await claimReward(celebration.id);
-      setCelebration((current) => (current ? { ...current, result } : null));
+      const result = await claimReward(claimError.habitId);
+      setClaimError(null);
+      if (result?.awarded > 0 && !result?.alreadyClaimed) {
+        feedback.coinsEarned(0);
+      }
     } catch (error) {
-      closeCelebration();
-      showDialog({
-        title: 'Ödül alınamadı',
-        message: error.message,
-        tone: 'danger',
-      });
+      setClaimError((current) =>
+        current ? { ...current, message: error?.message || 'Coin ödülü alınamadı.' } : null,
+      );
     } finally {
-      setClaimingReward(false);
+      setRetryingClaim(false);
     }
-  }, [celebration, claimReward, claimingReward, closeCelebration, showDialog]);
+  }, [claimError, claimReward, retryingClaim]);
 
   if (todayQuery.isLoading) return <LoadingScreen message="Bugünün alışkanlıkları hazırlanıyor…" />;
 
   return (
     <AppBackground>
-      <CelebrationPopup
-        visible={Boolean(celebration)}
-        habitTitle={celebration?.title}
-        rewardAmount={habitReward}
-        claimedResult={celebration?.result ?? null}
-        claiming={claimingReward}
-        onClaim={collectReward}
-        onClose={closeCelebration}
-      />
       <ScreenTopBar />
       <ScrollView
         style={styles.scroll}
@@ -143,6 +182,26 @@ export default function HomeScreen({ navigation }) {
           <Text accessibilityRole="alert" style={styles.error}>
             {mutation.error.message}
           </Text>
+        ) : null}
+        {claimError ? (
+          <View accessibilityRole="alert" style={styles.claimErrorBanner}>
+            <Text style={styles.claimErrorText}>{claimError.message}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Coin ödülünü tekrar dene"
+              disabled={retryingClaim}
+              onPress={retryClaim}
+              style={({ pressed }) => [styles.retryButton, pressed && styles.retryButtonPressed]}
+            >
+              {retryingClaim ? (
+                <ActivityIndicator size="small" color={colors.onPrimary} />
+              ) : (
+                <Text maxFontSizeMultiplier={1.35} style={styles.retryButtonText}>
+                  Tekrar dene
+                </Text>
+              )}
+            </Pressable>
+          </View>
         ) : null}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Bugünün alışkanlıkları</Text>
