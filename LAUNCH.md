@@ -9,10 +9,10 @@ Bu belge, HabitPaw'ın geliştirme ortamından canlı yayına (`https://semi-bic
 ## 1. DNS Kaydını Ayarlama (`habitpaw.harmony.engineer`)
 **Neden:** Caddy'nin Let's Encrypt ACME doğrulamasını geçip otomatik HTTPS sertifikası alabilmesi için API alt alan adının doğrudan sunucu IP'sine işaret etmesi gerekir. Yeni alan adı satın almaya gerek yoktur.
 
-- [ ] `harmony.engineer` DNS panelinde aşağıdaki **A** kaydını oluşturun:
+- [x] `harmony.engineer` DNS panelinde aşağıdaki **A** kaydını oluşturun:
   - `habitpaw` (`habitpaw.harmony.engineer`) → `92.5.114.10`
-- [ ] **Cloudflare kullanıyorsanız:** İlk sertifika alınana kadar kaydı **"DNS only" (gri bulut)** olarak bırakın; aksi hâlde Cloudflare proxy'si Caddy'nin ilk sertifika doğrulamasını bozabilir.
-- [ ] Yayılımı doğrulayın:
+- [x] **Cloudflare kullanıyorsanız:** İlk sertifika alınana kadar kaydı **"DNS only" (gri bulut)** olarak bırakın; aksi hâlde Cloudflare proxy'si Caddy'nin ilk sertifika doğrulamasını bozabilir. *(Uygulanmadı: DNS name.com'da, Cloudflare yok.)*
+- [x] Yayılımı doğrulayın:
   ```bash
   dig +short A habitpaw.harmony.engineer
   ```
@@ -40,16 +40,16 @@ Bu belge, HabitPaw'ın geliştirme ortamından canlı yayına (`https://semi-bic
 ## 3. Sunucuyu Başlatma (`--bootstrap`) ve `.env` (`CORS_ORIGINS`) Ayarları
 **Neden:** Caddy HTTPS yapılandırmasını `habitpaw.harmony.engineer` için devreye almak, backend'i çalıştırmak ve GitHub Pages'teki hesap silme formunun API'ye CORS isteği atabilmesini sağlamak gerekir.
 
-- [ ] Önce planı kuru çalıştırarak kontrol edin:
+- [x] Önce planı kuru çalıştırarak kontrol edin:
   ```bash
   ./deploy/deploy.sh --dry-run --bootstrap --domains "habitpaw.harmony.engineer"
   ```
-- [ ] Sunucuda bootstrap + backend kurulumunu çalıştırın:
+- [x] Sunucuda bootstrap + backend kurulumunu çalıştırın:
   ```bash
   ./deploy/deploy.sh --bootstrap --domains "habitpaw.harmony.engineer"
   ```
   *(Not: İsteğe bağlı olarak VPS üzerinde de statik ayna tutmak isterseniz `--web` ve `--apk` bayraklarını ekleyebilirsiniz; kanonik web sitesi GitHub Pages üzerindedir.)*
-- [ ] Sunucudaki `/home/ubuntu/HabitPaw/backend/.env` dosyasında `CORS_ORIGINS` ve üretim ayarlarının tanımlı olduğunu doğrulayın (yalnızca origin, sonda yol veya `/` yok):
+- [x] Sunucudaki `/home/ubuntu/HabitPaw/backend/.env` dosyasında `CORS_ORIGINS` ve üretim ayarlarının tanımlı olduğunu doğrulayın (yalnızca origin, sonda yol veya `/` yok):
   ```env
   NODE_ENV=production
   HOST=127.0.0.1
@@ -62,7 +62,7 @@ Bu belge, HabitPaw'ın geliştirme ortamından canlı yayına (`https://semi-bic
   MAINTENANCE_MODE=false
   MAINTENANCE_MESSAGE=
   ```
-- [ ] `.env` düzenlemesi sonrası yalnızca HabitPaw sürecini yenileyin:
+- [x] `.env` düzenlemesi sonrası yalnızca HabitPaw sürecini yenileyin:
   ```bash
   ssh -i ~/.ssh/ssh-key-2026-06-12.key -o IdentitiesOnly=yes ubuntu@92.5.114.10
   source ~/.nvm/nvm.sh
@@ -149,7 +149,7 @@ Bu belge, HabitPaw'ın geliştirme ortamından canlı yayına (`https://semi-bic
   API_URL=https://habitpaw.harmony.engineer/api bash mobile/scripts/build-android-release.sh
   ```
   Üretilen `mobile/build-output/*.aab` paketini Play Console'a yükleyin.
-- [ ] **OTA güncelleme yayınlama (EAS Update):** Native değişiklik veya `expo.version` artışı olmadan yalnızca JS/varlık güncellemelerini yayınlamak için (yeni native sürümde `runtimeVersion` politikası `appVersion` olduğu için yeni APK/AAB gerekir):
+- [x] **OTA güncelleme yayınlama (EAS Update):** Native değişiklik veya `expo.version` artışı olmadan yalnızca JS/varlık güncellemelerini yayınlamak için (yeni native sürümde `runtimeVersion` politikası `appVersion` olduğu için yeni APK/AAB gerekir):
   ```bash
   cd mobile && npm run update:preview -- --message "Kısa güncelleme notu"
   cd mobile && npm run update:production -- --message "Kısa güncelleme notu"
