@@ -55,6 +55,7 @@ describe('AuthService', () => {
       create: jest.fn(),
       update: jest.fn(),
       updateMany: jest.fn(),
+      delete: jest.fn(),
     },
     habit: { findMany: jest.fn() },
     habitCompletion: { findMany: jest.fn() },
@@ -670,6 +671,117 @@ describe('AuthService', () => {
       expect(prismaMock.passwordResetCode.create).toHaveBeenCalledTimes(1);
 
       warnSpy.mockRestore();
+    });
+
+    it('keeps reset code and returns { sent: true } when sendPasswordResetCode succeeds', async () => {
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        email: 'ada@example.com',
+      });
+      prismaMock.passwordResetCode.findFirst.mockResolvedValueOnce(null);
+      prismaMock.passwordResetCode.updateMany.mockResolvedValue({ count: 0 });
+      prismaMock.passwordResetCode.create.mockResolvedValueOnce({
+        id: 'rc-ok-1',
+      });
+      mailMock.sendPasswordResetCode.mockResolvedValueOnce(undefined);
+
+      await expect(
+        service.forgotPassword({ email: 'ada@example.com' }),
+      ).resolves.toEqual({ sent: true });
+
+      expect(mailMock.sendPasswordResetCode).toHaveBeenCalledTimes(1);
+      expect(mailMock.sendPasswordResetCode).toHaveBeenCalledWith(
+        'ada@example.com',
+        expect.stringMatching(/^\d{6}$/),
+      );
+      expect(prismaMock.passwordResetCode.delete).not.toHaveBeenCalled();
+    });
+
+    it('rolls back reset code, logs error without code, and throws 503 PASSWORD_RESET_UNAVAILABLE when sendPasswordResetCode rejects, allowing immediate retry', async () => {
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        email: 'ada@example.com',
+      });
+      prismaMock.passwordResetCode.findFirst.mockResolvedValueOnce(null);
+      prismaMock.passwordResetCode.updateMany.mockResolvedValue({ count: 0 });
+      prismaMock.passwordResetCode.create.mockResolvedValueOnce({
+        id: 'rc-fail-1',
+      });
+      prismaMock.passwordResetCode.delete.mockResolvedValueOnce({
+        id: 'rc-fail-1',
+      });
+      mailMock.sendPasswordResetCode.mockRejectedValueOnce(
+        new Error('SSL routines:wrong version number'),
+      );
+
+      await expectApiError(
+        service.forgotPassword({ email: 'ada@example.com' }),
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'PASSWORD_RESET_UNAVAILABLE',
+      );
+
+      expect(prismaMock.passwordResetCode.delete).toHaveBeenCalledWith({
+        where: { id: 'rc-fail-1' },
+      });
+      const sentCode = (
+        mailMock.sendPasswordResetCode.mock.calls[0] as [string, string]
+      )[1];
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const loggedMessage = String(errorSpy.mock.calls[0][0]);
+      expect(loggedMessage).toContain(USER_ID);
+      expect(loggedMessage).toContain('SSL routines:wrong version number');
+      expect(loggedMessage).not.toContain(sentCode);
+
+      // Immediate retry is not blocked by cooldown because failed record was deleted
+      prismaMock.passwordResetCode.findFirst.mockResolvedValueOnce(null);
+      prismaMock.passwordResetCode.create.mockResolvedValueOnce({
+        id: 'rc-retry-2',
+      });
+      mailMock.sendPasswordResetCode.mockResolvedValueOnce(undefined);
+
+      await expect(
+        service.forgotPassword({ email: 'ada@example.com' }),
+      ).resolves.toEqual({ sent: true });
+      expect(mailMock.sendPasswordResetCode).toHaveBeenCalledTimes(2);
+
+      errorSpy.mockRestore();
+    });
+
+    it('still throws 503 PASSWORD_RESET_UNAVAILABLE when rollback delete also fails', async () => {
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      prismaMock.profile.findUnique.mockResolvedValue({
+        id: USER_ID,
+        email: 'ada@example.com',
+      });
+      prismaMock.passwordResetCode.findFirst.mockResolvedValueOnce(null);
+      prismaMock.passwordResetCode.updateMany.mockResolvedValue({ count: 0 });
+      prismaMock.passwordResetCode.create.mockResolvedValueOnce({
+        id: 'rc-fail-2',
+      });
+      mailMock.sendPasswordResetCode.mockRejectedValueOnce(
+        new Error('SMTP connection timeout'),
+      );
+      prismaMock.passwordResetCode.delete.mockRejectedValueOnce(
+        new Error('DB connection lost'),
+      );
+
+      await expectApiError(
+        service.forgotPassword({ email: 'ada@example.com' }),
+        HttpStatus.SERVICE_UNAVAILABLE,
+        'PASSWORD_RESET_UNAVAILABLE',
+      );
+
+      expect(errorSpy).toHaveBeenCalledTimes(2);
+      expect(String(errorSpy.mock.calls[1][0])).toContain('DB connection lost');
+
+      errorSpy.mockRestore();
     });
 
     it('increments attempts on wrong reset code and resets password + revokes tokens on valid code', async () => {

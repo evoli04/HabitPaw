@@ -697,23 +697,49 @@ export class AuthService {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + RESET_CODE_TTL_MS);
 
-    await this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       await tx.passwordResetCode.updateMany({
         where: { userId: profile.id, usedAt: null },
         data: { usedAt: now },
       });
 
-      await tx.passwordResetCode.create({
+      return tx.passwordResetCode.create({
         data: {
           userId: profile.id,
           codeHash,
           expiresAt,
         },
+        select: { id: true },
       });
     });
 
     if (smtpConfigured) {
-      await this.mailService.sendPasswordResetCode(profile.email, code);
+      try {
+        await this.mailService.sendPasswordResetCode(profile.email, code);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        this.logger.error(
+          `Failed to send password reset code for user ${profile.id}: ${message}`,
+        );
+        try {
+          await this.prisma.passwordResetCode.delete({
+            where: { id: created.id },
+          });
+        } catch (deleteError) {
+          const deleteMessage =
+            deleteError instanceof Error
+              ? deleteError.message
+              : String(deleteError);
+          this.logger.error(
+            `Failed to roll back password reset code ${created.id} for user ${profile.id}: ${deleteMessage}`,
+          );
+        }
+        throw new ApiException(
+          HttpStatus.SERVICE_UNAVAILABLE,
+          'PASSWORD_RESET_UNAVAILABLE',
+          'Password reset is currently unavailable',
+        );
+      }
     } else if (!this.isProduction) {
       this.logger.warn(
         `[DEV] Password reset code for ${profile.email}: ${code}`,

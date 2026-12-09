@@ -94,6 +94,57 @@ describe('envValidationSchema', () => {
     });
   });
 
+  it('defaults SMTP_PORT to 465 when SMTP_SECURE=true, 587 otherwise, and preserves explicit SMTP_PORT', () => {
+    const secureDefault = envValidationSchema.validate({
+      ...BASE_ENV,
+      SMTP_HOST: 'smtp.example.com',
+      MAIL_FROM: 'HabitPaw <no-reply@example.com>',
+      SMTP_SECURE: true,
+    }) as { error?: Error; value: Record<string, unknown> };
+    expect(secureDefault.error).toBeUndefined();
+    expect(secureDefault.value.SMTP_SECURE).toBe(true);
+    expect(secureDefault.value.SMTP_PORT).toBe(465);
+
+    const secureStringDefault = envValidationSchema.validate({
+      ...BASE_ENV,
+      SMTP_HOST: 'smtp.example.com',
+      MAIL_FROM: 'HabitPaw <no-reply@example.com>',
+      SMTP_SECURE: 'true',
+    }) as { error?: Error; value: Record<string, unknown> };
+    expect(secureStringDefault.error).toBeUndefined();
+    expect(secureStringDefault.value.SMTP_SECURE).toBe(true);
+    expect(secureStringDefault.value.SMTP_PORT).toBe(465);
+
+    const insecureDefault = envValidationSchema.validate({
+      ...BASE_ENV,
+      SMTP_HOST: 'smtp.example.com',
+      MAIL_FROM: 'HabitPaw <no-reply@example.com>',
+      SMTP_SECURE: false,
+    }) as { error?: Error; value: Record<string, unknown> };
+    expect(insecureDefault.error).toBeUndefined();
+    expect(insecureDefault.value.SMTP_PORT).toBe(587);
+
+    const explicitPort = envValidationSchema.validate({
+      ...BASE_ENV,
+      SMTP_HOST: 'smtp.example.com',
+      MAIL_FROM: 'HabitPaw <no-reply@example.com>',
+      SMTP_SECURE: true,
+      SMTP_PORT: 587,
+    }) as { error?: Error; value: Record<string, unknown> };
+    expect(explicitPort.error).toBeUndefined();
+    expect(explicitPort.value.SMTP_PORT).toBe(587);
+
+    const explicitCustomPort = envValidationSchema.validate({
+      ...BASE_ENV,
+      SMTP_HOST: 'smtp.example.com',
+      MAIL_FROM: 'HabitPaw <no-reply@example.com>',
+      SMTP_SECURE: false,
+      SMTP_PORT: 2525,
+    }) as { error?: Error; value: Record<string, unknown> };
+    expect(explicitCustomPort.error).toBeUndefined();
+    expect(explicitCustomPort.value.SMTP_PORT).toBe(2525);
+  });
+
   it('defaults ACCESS_LOG to true in production and false in development, and validates LOG_FORMAT', () => {
     const prod = envValidationSchema.validate(BASE_ENV) as {
       value: Record<string, unknown>;

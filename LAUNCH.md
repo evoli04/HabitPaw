@@ -23,8 +23,8 @@ Bu belge, HabitPaw'ın geliştirme ortamından canlı yayına (`https://semi-bic
 **Neden:** Yasal sayfalarda, hesap silme sayfasında ve mağaza listesinde yer alan `habitpaw@harmony.engineer` adresine gelen kullanıcı taleplerini almak ve `POST /api/auth/forgot-password` akışında 6 haneli sıfırlama kodlarını göndermek için e-posta altyapısı şarttır.
 
 - [ ] **Gelen destek e-postası (`habitpaw@harmony.engineer`):** `harmony.engineer` DNS / **Email Routing** paneli üzerinden `habitpaw@harmony.engineer` adresini kendi e-postanıza yönlendirin.
-- [ ] **Giden SMTP sağlayıcısı (şifre sıfırlama):** **Resend** veya **Brevo** hesabı açıp `harmony.engineer` alan adı için **SPF** ve **DKIM** kayıtlarının doğrulandığını kontrol edin (doğrulama tamamlanmadan gönderilen kodlar spam'e düşebilir).
-- [ ] Sunucudaki `/home/ubuntu/HabitPaw/backend/.env` dosyasına (şablon: [backend/.env.example](backend/.env.example)) SMTP bilgilerini elle ekleyin:
+- [x] **Giden SMTP sağlayıcısı (şifre sıfırlama):** **Resend** veya **Brevo** hesabı açıp `harmony.engineer` alan adı için **SPF** ve **DKIM** kayıtlarının doğrulandığını kontrol edin (doğrulama tamamlanmadan gönderilen kodlar spam'e düşebilir).
+- [x] Sunucudaki `/home/ubuntu/HabitPaw/backend/.env` dosyasına (şablon: [backend/.env.example](backend/.env.example)) SMTP bilgilerini elle ekleyin:
   ```env
   SMTP_HOST=smtp.resend.com
   SMTP_PORT=465

@@ -1,10 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
 
+const IMPLICIT_TLS_PORTS = new Set([465, 2465]);
+const STARTTLS_OR_PLAIN_PORTS = new Set([25, 587, 2587]);
+
 @Injectable()
 export class MailService {
+  private readonly logger = new Logger(MailService.name);
   private readonly smtpHost: string;
   private readonly smtpPort: number;
   private readonly smtpSecure: boolean;
@@ -15,13 +19,15 @@ export class MailService {
 
   constructor(configService: ConfigService) {
     this.smtpHost = configService.get<string>('SMTP_HOST', '').trim();
-    this.smtpPort = configService.get<number>('SMTP_PORT', 587);
     this.smtpSecure = configService.get<boolean>('SMTP_SECURE', false);
+    const defaultSmtpPort = this.smtpSecure ? 465 : 587;
+    this.smtpPort = configService.get<number>('SMTP_PORT') ?? defaultSmtpPort;
     this.smtpUser = configService.get<string>('SMTP_USER', '').trim();
     this.smtpPass = configService.get<string>('SMTP_PASS', '');
     this.mailFrom = configService.get<string>('MAIL_FROM', '').trim();
 
     if (this.isConfigured()) {
+      this.warnOnMismatchedSmtpConfig();
       this.transporter = nodemailer.createTransport({
         host: this.smtpHost,
         port: this.smtpPort,
@@ -35,6 +41,18 @@ export class MailService {
       });
     } else {
       this.transporter = null;
+    }
+  }
+
+  private warnOnMismatchedSmtpConfig(): void {
+    if (this.smtpSecure && STARTTLS_OR_PLAIN_PORTS.has(this.smtpPort)) {
+      this.logger.warn(
+        `SMTP configuration mismatch: SMTP_SECURE=true with SMTP_PORT=${this.smtpPort} (expected 465 for implicit TLS, or set SMTP_SECURE=false for STARTTLS)`,
+      );
+    } else if (!this.smtpSecure && IMPLICIT_TLS_PORTS.has(this.smtpPort)) {
+      this.logger.warn(
+        `SMTP configuration mismatch: SMTP_SECURE=false with SMTP_PORT=${this.smtpPort} (expected SMTP_SECURE=true for implicit TLS on port ${this.smtpPort})`,
+      );
     }
   }
 
