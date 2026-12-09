@@ -162,7 +162,7 @@ export default function RegisterScreen({ navigation }) {
                           errors.acceptTerms && !value && styles.checkboxError,
                         ]}
                       >
-                        {value ? <Ionicons name="checkmark" size={15} color={colors.white} /> : null}
+                        {value ? <Ionicons name="checkmark" size={15} color={colors.onPrimary} /> : null}
                       </View>
                     </Pressable>
                     <Text style={styles.consentText} onPress={() => onChange(!value)}>

@@ -155,7 +155,11 @@ export default function ShopScreen() {
                   const actionLabel = item.equipped ? 'Çıkar' : item.owned ? 'Kuşan' : 'Satın al';
                   return (
                     <View key={item.id} style={[styles.itemCard, item.premium && styles.premiumCard]}>
-                      {item.premium ? <Text style={styles.premiumLabel}>EN ÖZEL</Text> : null}
+                      {item.premium ? (
+                        <Text maxFontSizeMultiplier={1.35} style={styles.premiumLabel}>
+                          EN ÖZEL
+                        </Text>
+                      ) : null}
                       <View style={styles.itemVisual}>
                         {item.image ? (
                           <Image source={item.image} resizeMode="contain" style={styles.itemImage} />
@@ -165,10 +169,32 @@ export default function ShopScreen() {
                       </View>
                       <Text style={styles.itemName}>{item.name}</Text>
                       <Text style={styles.itemDescription}>{item.description}</Text>
-                      <View style={styles.priceRow}>
-                        <CoinIcon size={22} />
-                        <Text style={styles.price}>{item.price}</Text>
-                      </View>
+                      {item.equipped ? (
+                        <View style={[styles.statusBadge, styles.statusBadgeEquipped]}>
+                          <Ionicons name="checkmark-circle" size={16} color={colors.successText} />
+                          <Text
+                            maxFontSizeMultiplier={1.35}
+                            style={[styles.statusBadgeText, styles.statusBadgeTextEquipped]}
+                          >
+                            Kuşanıldı
+                          </Text>
+                        </View>
+                      ) : item.owned ? (
+                        <View style={[styles.statusBadge, styles.statusBadgeOwned]}>
+                          <Ionicons name="bag-check-outline" size={16} color={colors.primary} />
+                          <Text
+                            maxFontSizeMultiplier={1.35}
+                            style={[styles.statusBadgeText, styles.statusBadgeTextOwned]}
+                          >
+                            Sahipsin
+                          </Text>
+                        </View>
+                      ) : (
+                        <View style={styles.priceRow}>
+                          <CoinIcon size={22} />
+                          <Text style={styles.price}>{item.price}</Text>
+                        </View>
+                      )}
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`${item.name} ${actionLabel}`}
@@ -184,10 +210,23 @@ export default function ShopScreen() {
                         {busy ? (
                           <ActivityIndicator
                             size="small"
-                            color={item.owned ? colors.primary : colors.white}
+                            color={
+                              item.equipped
+                                ? colors.textPrimary
+                                : item.owned
+                                  ? colors.primary
+                                  : colors.onPrimary
+                            }
                           />
                         ) : (
-                          <Text style={[styles.actionText, item.owned && styles.actionOwnedText]}>
+                          <Text
+                            maxFontSizeMultiplier={1.35}
+                            style={[
+                              styles.actionText,
+                              item.owned && styles.actionOwnedText,
+                              item.equipped && styles.actionEquippedText,
+                            ]}
+                          >
                             {actionLabel}
                           </Text>
                         )}

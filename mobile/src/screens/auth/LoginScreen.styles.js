@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { radii, spacing } from '../../theme/spacing';
+import { createShadows } from '../../theme/shadows';
+import { layout, radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
-import { shadows } from '../../theme/shadows';
 
 export const createStyles = (colors) =>
   StyleSheet.create({
@@ -28,7 +28,7 @@ export const createStyles = (colors) =>
     },
     noticeText: { ...typography.caption, color: colors.textPrimary, flex: 1, fontWeight: '600' },
     glassCard: {
-      ...shadows.card,
+      ...createShadows(colors).card,
       gap: spacing.sm,
       padding: spacing.lg,
       borderRadius: radii.lg,
@@ -38,7 +38,7 @@ export const createStyles = (colors) =>
     },
     forgotLink: {
       alignSelf: 'flex-end',
-      minHeight: 36,
+      minHeight: layout.minTouchTarget,
       justifyContent: 'center',
       paddingVertical: spacing.xs,
     },

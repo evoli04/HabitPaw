@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
-import { shadows } from '../../theme/shadows';
+import { createShadows } from '../../theme/shadows';
 
 export const createStyles = (colors) =>
   StyleSheet.create({
@@ -17,7 +17,7 @@ export const createStyles = (colors) =>
     title: { ...typography.title, color: colors.textPrimary, textAlign: 'center' },
     subtitle: { ...typography.body, color: colors.textSecondary, textAlign: 'center' },
     glassCard: {
-      ...shadows.card,
+      ...createShadows(colors).card,
       gap: spacing.sm,
       padding: spacing.md,
       borderRadius: radii.lg,
@@ -44,8 +44,8 @@ export const createStyles = (colors) =>
       justifyContent: 'center',
     },
     checkboxChecked: {
-      borderColor: colors.primary,
-      backgroundColor: colors.primary,
+      borderColor: colors.primaryButton,
+      backgroundColor: colors.primaryButton,
     },
     checkboxError: {
       borderColor: colors.danger,

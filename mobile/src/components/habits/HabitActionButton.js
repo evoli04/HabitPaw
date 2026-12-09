@@ -22,8 +22,10 @@ export default function HabitActionButton({
     variant === 'outline' || variant === 'ghost'
       ? colors.primary
       : variant === 'secondary'
-        ? colors.textPrimary
-        : colors.white;
+        ? colors.onSecondary
+        : variant === 'danger'
+          ? colors.onDanger
+          : colors.onPrimary;
 
   return (
     <Pressable
@@ -42,7 +44,7 @@ export default function HabitActionButton({
       {variant === 'primary' && !unavailable ? (
         <LinearGradient
           pointerEvents="none"
-          colors={[colors.primary, colors.primaryEnd]}
+          colors={[colors.primaryButton, colors.primaryButtonEnd]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
@@ -50,7 +52,7 @@ export default function HabitActionButton({
       ) : null}
       <View pointerEvents="none" style={styles.base}>
         {loading ? (
-          <ActivityIndicator color={variant === 'outline' ? colors.primary : colors.white} />
+          <ActivityIndicator color={contentColor} />
         ) : (
           <>
             {icon ? <Ionicons name={icon} size={20} color={contentColor} /> : null}

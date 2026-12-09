@@ -1,4 +1,4 @@
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import LoadingScreen from '../components/common/LoadingScreen';
 import { OnboardingProvider, useOnboarding } from '../contexts/OnboardingContext';
 import { useAppTheme } from '../hooks/useAppTheme';
@@ -11,11 +11,12 @@ function RootNavigatorContent() {
   const { onboardingChecked, hasSeenOnboarding } = useOnboarding();
   const { colors, isDark } = useAppTheme();
 
+  const baseTheme = isDark ? DarkTheme : DefaultTheme;
   const navigationTheme = {
-    ...DefaultTheme,
+    ...baseTheme,
     dark: isDark,
     colors: {
-      ...DefaultTheme.colors,
+      ...baseTheme.colors,
       primary: colors.primary,
       background: colors.background,
       card: colors.surface,

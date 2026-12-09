@@ -1,12 +1,11 @@
 import { StyleSheet } from 'react-native';
 import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
-import { shadows } from '../../theme/shadows';
+import { createShadows } from '../../theme/shadows';
 
 export const createStyles = (colors, compact) => StyleSheet.create({
   card: {
-    ...shadows.card,
-    shadowColor: colors.shadow,
+    ...createShadows(colors).card,
     gap: spacing.md,
     paddingHorizontal: compact ? spacing.md : spacing.lg,
     paddingVertical: compact ? 14 : spacing.md,

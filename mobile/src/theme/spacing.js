@@ -20,4 +20,7 @@ export const layout = {
   cardRadius: 24,
   minTouchTarget: 48,
   tabBarHeight: 74,
+  tabBarBottomGap: 14,
+  aiButtonHeight: 62,
+  aiButtonGap: 14,
 };

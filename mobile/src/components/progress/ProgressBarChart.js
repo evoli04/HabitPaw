@@ -95,7 +95,10 @@ export default function ProgressBarChart({ points = [], range = 'week' }) {
               style={[styles.barColumn, isMonth && styles.barColumnMonth]}
             >
               {!isMonth ? (
-                <Text style={[styles.topValue, isSelected && styles.topValueSelected]}>
+                <Text
+                  maxFontSizeMultiplier={1.35}
+                  style={[styles.topValue, isSelected && styles.topValueSelected]}
+                >
                   {hasSchedule ? `%${point.percent}` : '—'}
                 </Text>
               ) : null}
@@ -117,6 +120,7 @@ export default function ProgressBarChart({ points = [], range = 'week' }) {
                 ) : null}
               </View>
               <Text
+                maxFontSizeMultiplier={1.35}
                 numberOfLines={1}
                 style={[
                   styles.xLabel,

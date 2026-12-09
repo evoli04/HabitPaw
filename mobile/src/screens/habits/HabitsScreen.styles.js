@@ -3,19 +3,19 @@ import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: 'transparent' },
+  scroll: { flex: 1 },
   content: {
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     gap: spacing.xl,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingRight: 96,
   },
   headerCopy: { flex: 1 },
   title: { ...typography.title, color: colors.textPrimary, flexShrink: 1 },

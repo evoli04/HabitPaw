@@ -4,9 +4,9 @@ import { typography } from '../../theme/typography';
 
 export const createStyles = (colors) =>
   StyleSheet.create({
-    safeArea: { flex: 1, backgroundColor: 'transparent' },
-    content: { flexGrow: 1, padding: spacing.lg, gap: spacing.lg },
-    hero: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.lg },
+    scroll: { flex: 1 },
+    content: { flexGrow: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.lg },
+    hero: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.sm, paddingBottom: spacing.md },
     name: { ...typography.title, color: colors.textPrimary, textAlign: 'center' },
     email: { ...typography.body, color: colors.textSecondary },
     info: {

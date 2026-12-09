@@ -88,9 +88,9 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
             >
               <View style={[styles.check, habit.completedToday && styles.checked]}>
                 {toggling ? (
-                  <ActivityIndicator size="small" color={habit.completedToday ? colors.white : colors.primary} />
+                  <ActivityIndicator size="small" color={habit.completedToday ? colors.onSuccess : colors.primary} />
                 ) : habit.completedToday ? (
-                  <Ionicons name="checkmark" size={20} color={colors.white} />
+                  <Ionicons name="checkmark" size={20} color={colors.onSuccess} />
                 ) : null}
               </View>
             </Pressable>

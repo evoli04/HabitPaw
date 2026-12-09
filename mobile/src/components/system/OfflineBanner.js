@@ -40,7 +40,7 @@ export default function OfflineBanner({ isOffline: externalOffline }) {
       accessibilityLiveRegion="polite"
       style={[styles.banner, { paddingTop: Math.max(insets.top, 6) }]}
     >
-      <Ionicons name="cloud-offline-outline" size={16} color="#242332" />
+      <Ionicons name="cloud-offline-outline" size={16} color={colors.onWarning} />
       <Text style={styles.text}>Çevrimdışısın — son kaydedilen veriler gösteriliyor</Text>
     </View>
   );
@@ -59,7 +59,7 @@ const createStyles = (colors) =>
     },
     text: {
       ...typography.caption,
-      color: '#242332',
+      color: colors.onWarning,
       fontWeight: '700',
     },
   });

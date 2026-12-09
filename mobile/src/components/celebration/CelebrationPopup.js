@@ -157,11 +157,13 @@ function CelebrationPopup({
                   style={({ pressed }) => [styles.claimButton, pressed && styles.claimButtonPressed]}
                 >
                   {claiming ? (
-                    <ActivityIndicator color={colors.white} />
+                    <ActivityIndicator color={colors.onPrimary} />
                   ) : (
                     <>
                       <CoinIcon size={30} />
-                      <Text selectable={false} style={styles.claimButtonText}>{claimLabel}</Text>
+                      <Text maxFontSizeMultiplier={1.35} selectable={false} style={styles.claimButtonText}>
+                        {claimLabel}
+                      </Text>
                     </>
                   )}
                 </Pressable>
@@ -172,7 +174,9 @@ function CelebrationPopup({
                   onPress={onClose}
                   style={({ pressed }) => [styles.dismissButton, pressed && styles.dismissButtonPressed]}
                 >
-                  <Text selectable={false} style={styles.dismissButtonText}>Şimdi değil</Text>
+                  <Text maxFontSizeMultiplier={1.35} selectable={false} style={styles.dismissButtonText}>
+                    Şimdi değil
+                  </Text>
                 </Pressable>
               </>
             )}

@@ -171,7 +171,9 @@ export default function OnboardingScreen({ navigation }) {
                     accessibilityLabel={`Paw ${item.label} hali`}
                     style={styles.moodImg}
                   />
-                  <Text style={styles.moodLabel}>{item.label}</Text>
+                  <Text maxFontSizeMultiplier={1.35} style={styles.moodLabel}>
+                    {item.label}
+                  </Text>
                 </View>
               ))}
             </View>
@@ -219,7 +221,9 @@ export default function OnboardingScreen({ navigation }) {
                       accessibilityLabel={item.label}
                       style={styles.shopImg}
                     />
-                    <Text style={styles.shopLabel}>{item.label}</Text>
+                    <Text maxFontSizeMultiplier={1.35} style={styles.shopLabel}>
+                      {item.label}
+                    </Text>
                   </View>
                 ))}
               </View>
@@ -286,10 +290,12 @@ export default function OnboardingScreen({ navigation }) {
                 key={index}
                 accessibilityRole="button"
                 accessibilityLabel={`${index + 1}. tanıtım sayfasına git`}
-                hitSlop={8}
+                accessibilityState={{ selected: page === index }}
                 onPress={() => goToPage(index)}
-                style={[styles.dot, page === index && styles.dotActive]}
-              />
+                style={styles.dotTouch}
+              >
+                <View style={[styles.dot, page === index && styles.dotActive]} />
+              </Pressable>
             ))}
           </View>
           {page < 2 ? (

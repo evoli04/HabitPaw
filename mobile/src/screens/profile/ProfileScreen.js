@@ -3,19 +3,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import CatCharacter from '../../components/cat/CatCharacter';
 import CoinIcon from '../../components/coins/CoinIcon';
 import AppBackground from '../../components/common/AppBackground';
 import AppButton from '../../components/common/AppButton';
+import ScreenTopBar from '../../components/common/ScreenTopBar';
 import { PRIVACY_URL, TERMS_URL, openExternalUrl } from '../../constants/legal';
 import { ROUTES } from '../../constants/routes';
 import { useCoins } from '../../contexts/CoinContext';
 import { useAppDialog } from '../../contexts/DialogContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAuth } from '../../hooks/useAuth';
+import { useTabScrollPadding } from '../../hooks/useTabScrollPadding';
 import { getProfile } from '../../services/profileService';
-import { layout, spacing } from '../../theme/spacing';
 import { getDisplayName } from '../../utils/displayName';
 import { createStyles } from './ProfileScreen.styles';
 
@@ -41,13 +41,8 @@ export default function ProfileScreen({ navigation }) {
   const { showDialog } = useAppDialog();
   const { user, signOut } = useAuth();
   const { colors, preference, setThemePreference } = useAppTheme();
-  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const tabOffset = Math.max(insets.bottom, 14);
-  const scrollBottomPadding = Math.max(
-    layout.tabBarHeight + tabOffset + spacing.lg,
-    tabOffset + 172 + spacing.xl,
-  );
+  const { scrollBottomPadding } = useTabScrollPadding({ hasAiButton: false });
   const [loading, setLoading] = useState(false);
   const logoutRef = useRef(false);
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
@@ -98,8 +93,8 @@ export default function ProfileScreen({ navigation }) {
 
   return (
     <AppBackground>
-      <SafeAreaView style={styles.safeArea} edges={['top']}>
-        <ScrollView contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}>
+      <ScreenTopBar />
+      <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}>
           <View style={styles.hero}>
             <CatCharacter mood="happy" size="small" />
             <Text style={styles.name}>{displayName}</Text>
@@ -171,7 +166,10 @@ export default function ProfileScreen({ navigation }) {
                     <View style={[styles.radio, selected && styles.radioSelected]}>
                       {selected ? <View style={styles.radioDot} /> : null}
                     </View>
-                    <Text style={[styles.themeOptionText, selected && styles.themeOptionTextSelected]}>
+                    <Text
+                      maxFontSizeMultiplier={1.35}
+                      style={[styles.themeOptionText, selected && styles.themeOptionTextSelected]}
+                    >
                       {option.label}
                     </Text>
                   </Pressable>
@@ -227,8 +225,7 @@ export default function ProfileScreen({ navigation }) {
           </View>
           <AppButton title="Çıkış yap" variant="danger" loading={loading} disabled={loading} onPress={confirmLogout} />
           <Text style={styles.versionText}>HabitPaw Sürüm {appVersion}</Text>
-        </ScrollView>
-      </SafeAreaView>
+      </ScrollView>
     </AppBackground>
   );
 }

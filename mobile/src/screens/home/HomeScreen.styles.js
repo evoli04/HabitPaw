@@ -3,18 +3,16 @@ import { spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors, compact) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: 'transparent' },
+  scroll: { flex: 1 },
   content: {
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
     paddingHorizontal: compact ? spacing.md : spacing.lg,
-    paddingTop: compact ? spacing.sm : spacing.md,
+    paddingTop: compact ? spacing.xs : spacing.sm,
     gap: compact ? spacing.md : spacing.lg,
   },
-  header: {
-    paddingRight: compact ? 92 : 84,
-  },
+  header: {},
   greeting: {
     ...typography.title,
     fontSize: compact ? 27 : typography.title.fontSize,

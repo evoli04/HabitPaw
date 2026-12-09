@@ -334,7 +334,7 @@ export default function AiSettingsScreen() {
                     : 'alert-circle-outline'
                 }
                 size={20}
-                color={feedback.tone === 'success' ? colors.success : colors.danger}
+                color={feedback.tone === 'success' ? colors.successText : colors.danger}
               />
               <Text
                 style={[

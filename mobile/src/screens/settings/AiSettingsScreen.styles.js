@@ -97,7 +97,7 @@ export const createStyles = (colors) =>
       borderColor: colors.danger,
     },
     feedbackText: { ...typography.caption, flex: 1, fontWeight: '600' },
-    feedbackSuccessText: { color: colors.success },
+    feedbackSuccessText: { color: colors.successText },
     feedbackDangerText: { color: colors.danger },
     actions: { gap: spacing.sm },
   });

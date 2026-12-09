@@ -22,8 +22,10 @@ export default function AppButton({
     variant === 'outline' || variant === 'ghost'
       ? colors.primary
       : variant === 'secondary'
-        ? colors.textPrimary
-        : colors.white;
+        ? colors.onSecondary
+        : variant === 'danger'
+          ? colors.onDanger
+          : colors.onPrimary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -40,14 +42,14 @@ export default function AppButton({
     >
       {variant === 'primary' && !unavailable ? (
         <LinearGradient
-          colors={[colors.primary, colors.primaryEnd]}
+          colors={[colors.primaryButton, colors.primaryButtonEnd]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={styles.base}
         >
-          {loading ? <ActivityIndicator color={colors.white} /> : (
+          {loading ? <ActivityIndicator color={colors.onPrimary} /> : (
             <>
-              {icon ? <Ionicons name={icon} size={20} color={colors.white} /> : null}
+              {icon ? <Ionicons name={icon} size={20} color={colors.onPrimary} /> : null}
               <Text style={styles.text}>{title}</Text>
             </>
           )}
@@ -55,7 +57,7 @@ export default function AppButton({
       ) : (
         <View style={styles.base}>
           {loading ? (
-            <ActivityIndicator color={variant === 'outline' ? colors.primary : colors.white} />
+            <ActivityIndicator color={secondaryContentColor} />
           ) : (
             <>
               {icon ? <Ionicons name={icon} size={20} color={secondaryContentColor} /> : null}

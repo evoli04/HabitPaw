@@ -55,11 +55,11 @@ export default class ErrorBoundary extends Component {
           onPress={this.handleReset}
           style={({ pressed }) => [
             styles.button,
-            { backgroundColor: colors.primary },
+            { backgroundColor: colors.primaryButton },
             pressed && { opacity: 0.8 },
           ]}
         >
-          <Text style={[styles.buttonText, { color: colors.white }]}>Tekrar dene</Text>
+          <Text style={[styles.buttonText, { color: colors.onPrimary }]}>Tekrar dene</Text>
         </Pressable>
       </View>
     );

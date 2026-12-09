@@ -1,14 +1,13 @@
 import { StyleSheet } from 'react-native';
-import { spacing } from '../../theme/spacing';
+import { layout, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
-import { shadows } from '../../theme/shadows';
+import { createShadows } from '../../theme/shadows';
 
 export const createStyles = (colors, compact) => StyleSheet.create({
   animatedCard: { borderRadius: 20 },
   inactiveCard: { opacity: 0.65 },
   card: {
-    ...shadows.card,
-    shadowColor: colors.shadow,
+    ...createShadows(colors).card,
     minHeight: compact ? 84 : 92,
     flexDirection: 'row',
     alignItems: 'center',
@@ -22,8 +21,8 @@ export const createStyles = (colors, compact) => StyleSheet.create({
   },
   pressed: { opacity: 0.8 },
   checkTouch: {
-    width: 44,
-    height: 44,
+    minWidth: layout.minTouchTarget,
+    minHeight: layout.minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
   },

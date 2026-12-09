@@ -113,7 +113,10 @@ export default function HabitDetailScreen({ route, navigation }) {
           <View style={styles.hero}>
             <Text style={styles.paw}>🐾</Text>
             <Text style={styles.title}>{habit.title}</Text>
-            <Text style={[styles.status, isPaused ? styles.statusInactive : styles.statusActive]}>
+            <Text
+              maxFontSizeMultiplier={1.35}
+              style={[styles.status, isPaused ? styles.statusInactive : styles.statusActive]}
+            >
               {isPaused ? 'Pasif' : 'Aktif'}
             </Text>
           </View>
@@ -136,7 +139,7 @@ export default function HabitDetailScreen({ route, navigation }) {
                     <Text style={styles.streakLabel}>Mevcut seri</Text>
                   </View>
                   <View style={styles.streakBox}>
-                    <Ionicons name="trophy-outline" size={20} color={colors.accent} />
+                    <Ionicons name="trophy-outline" size={20} color={colors.accentText} />
                     <Text style={styles.streakValue}>{streak?.longestStreak ?? 0} gün</Text>
                     <Text style={styles.streakLabel}>En uzun seri</Text>
                   </View>

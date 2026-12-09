@@ -1,5 +1,5 @@
 import { StyleSheet } from 'react-native';
-import { spacing } from '../../theme/spacing';
+import { layout, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors) => StyleSheet.create({
@@ -8,7 +8,7 @@ export const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.lg,
-    backgroundColor: 'rgba(15,17,32,0.68)',
+    backgroundColor: colors.backdropStrong,
   },
   card: {
     width: '100%',
@@ -41,16 +41,17 @@ export const createStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryButton,
     shadowColor: colors.primary,
     shadowOpacity: 0.28,
     shadowRadius: 10,
     elevation: 7,
   },
   claimButtonPressed: { opacity: 0.78, transform: [{ scale: 0.98 }] },
-  claimButtonText: { color: colors.white, fontSize: 17, fontWeight: '900' },
+  claimButtonText: { color: colors.onPrimary, fontSize: 17, fontWeight: '900' },
   dismissButton: {
-    minHeight: 40,
+    minHeight: layout.minTouchTarget,
+    minWidth: layout.minTouchTarget,
     paddingHorizontal: spacing.md,
     alignItems: 'center',
     justifyContent: 'center',
@@ -58,7 +59,7 @@ export const createStyles = (colors) => StyleSheet.create({
   },
   dismissButtonPressed: { opacity: 0.65 },
   dismissButtonText: { ...typography.caption, color: colors.textSecondary, fontWeight: '600' },
-  confetti: { position: 'absolute', color: colors.accent, fontSize: 30, zIndex: 2 },
+  confetti: { position: 'absolute', color: colors.accentText, fontSize: 30, zIndex: 2 },
   confettiLeft: { left: 30, top: 82 },
   confettiRight: { right: 30, top: 115, fontSize: 24 },
   confettiTop: { right: 75, top: 36, fontSize: 25 },

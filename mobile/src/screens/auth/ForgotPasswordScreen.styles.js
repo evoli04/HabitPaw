@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { radii, spacing } from '../../theme/spacing';
-import { shadows } from '../../theme/shadows';
+import { layout, radii, spacing } from '../../theme/spacing';
+import { createShadows } from '../../theme/shadows';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors) =>
@@ -28,7 +28,7 @@ export const createStyles = (colors) =>
     },
     noticeText: { ...typography.caption, color: colors.textPrimary, flex: 1, lineHeight: 20 },
     glassCard: {
-      ...shadows.card,
+      ...createShadows(colors).card,
       gap: spacing.sm,
       padding: spacing.lg,
       borderRadius: radii.lg,
@@ -47,6 +47,8 @@ export const createStyles = (colors) =>
     error: { ...typography.caption, color: colors.danger },
     supportLink: {
       alignSelf: 'flex-start',
+      minHeight: layout.minTouchTarget,
+      justifyContent: 'center',
       paddingVertical: 2,
     },
     supportLinkText: {

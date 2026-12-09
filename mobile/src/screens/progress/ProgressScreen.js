@@ -2,16 +2,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import AppBackground from '../../components/common/AppBackground';
 import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
 import LoadingScreen from '../../components/common/LoadingScreen';
+import ScreenTopBar from '../../components/common/ScreenTopBar';
 import ProgressBarChart from '../../components/progress/ProgressBarChart';
-import { getTabOffset, getTabScrollBottomPadding } from '../../components/habits/tabLayout';
 import { getFrequencyLabel } from '../../constants/habits';
 import { ROUTES } from '../../constants/routes';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { useTabScrollPadding } from '../../hooks/useTabScrollPadding';
 import { getProgress } from '../../services/progressService';
 import { createStyles } from './ProgressScreen.styles';
 
@@ -33,10 +33,8 @@ function formatBestDay(dateString) {
 
 export default function ProgressScreen({ navigation }) {
   const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const tabOffset = getTabOffset(insets.bottom);
-  const scrollBottomPadding = getTabScrollBottomPadding();
+  const { scrollBottomPadding } = useTabScrollPadding({ hasAiButton: false });
   const [range, setRange] = useState('week');
 
   const query = useQuery({
@@ -61,24 +59,25 @@ export default function ProgressScreen({ navigation }) {
 
   return (
     <AppBackground>
-      <SafeAreaView style={[styles.safeArea, { paddingBottom: tabOffset }]} edges={['top']}>
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={query.isRefetching}
-              onRefresh={query.refetch}
-              tintColor={colors.primary}
-              colors={[colors.primary]}
-              progressBackgroundColor={colors.surface}
-            />
-          }
-        >
-          <View style={styles.header}>
-            <Text style={styles.title}>İlerleme</Text>
-            <Text style={styles.subtitle}>Alışkanlık istatistiklerin ve serilerin.</Text>
-          </View>
+      <ScreenTopBar />
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, { paddingBottom: scrollBottomPadding }]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={query.isRefetching}
+            onRefresh={query.refetch}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+            progressBackgroundColor={colors.surface}
+          />
+        }
+      >
+        <View style={styles.header}>
+          <Text style={styles.title}>İlerleme</Text>
+          <Text style={styles.subtitle}>Alışkanlık istatistiklerin ve serilerin.</Text>
+        </View>
 
           <View accessibilityRole="tablist" style={styles.rangeSwitch}>
             {RANGE_OPTIONS.map((option) => {
@@ -92,7 +91,10 @@ export default function ProgressScreen({ navigation }) {
                   onPress={() => setRange(option.value)}
                   style={[styles.rangeTab, selected && styles.rangeTabSelected]}
                 >
-                  <Text style={[styles.rangeTabText, selected && styles.rangeTabTextSelected]}>
+                  <Text
+                    maxFontSizeMultiplier={1.35}
+                    style={[styles.rangeTabText, selected && styles.rangeTabTextSelected]}
+                  >
                     {option.label}
                   </Text>
                 </Pressable>
@@ -150,7 +152,7 @@ export default function ProgressScreen({ navigation }) {
                 </View>
                 <View style={styles.streakCard}>
                   <View style={[styles.streakIcon, { backgroundColor: colors.primaryLight }]}>
-                    <Ionicons name="trophy-outline" size={22} color={colors.accent} />
+                    <Ionicons name="trophy-outline" size={22} color={colors.accentText} />
                   </View>
                   <Text style={styles.streakValue}>{summary.longestStreak} gün</Text>
                   <Text style={styles.streakLabel}>En uzun seri</Text>
@@ -204,7 +206,6 @@ export default function ProgressScreen({ navigation }) {
             </>
           )}
         </ScrollView>
-      </SafeAreaView>
     </AppBackground>
   );
 }

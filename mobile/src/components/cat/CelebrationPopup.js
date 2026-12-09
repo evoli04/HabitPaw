@@ -80,7 +80,7 @@ export default function CelebrationPopup({ visible, habitTitle, claiming, onClai
               style={({ pressed }) => [styles.claimButton, pressed && styles.claimButtonPressed]}
             >
               {claiming ? (
-                <ActivityIndicator color={colors.white} />
+                <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <>
                   <CoinIcon size={30} />

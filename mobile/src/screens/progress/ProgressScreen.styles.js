@@ -1,20 +1,19 @@
 import { StyleSheet } from 'react-native';
-import { shadows } from '../../theme/shadows';
-import { radii, spacing } from '../../theme/spacing';
+import { createShadows } from '../../theme/shadows';
+import { layout, radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: 'transparent' },
+  scroll: { flex: 1 },
   content: {
     width: '100%',
     maxWidth: 680,
     alignSelf: 'center',
-    padding: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
     gap: spacing.lg,
   },
-  header: {
-    paddingRight: 96,
-  },
+  header: {},
   title: { ...typography.title, color: colors.textPrimary },
   subtitle: { ...typography.body, color: colors.textSecondary },
   rangeSwitch: {
@@ -28,20 +27,20 @@ export const createStyles = (colors) => StyleSheet.create({
   },
   rangeTab: {
     flex: 1,
-    minHeight: 42,
+    minHeight: layout.minTouchTarget,
     borderRadius: radii.sm,
     alignItems: 'center',
     justifyContent: 'center',
   },
   rangeTabSelected: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.primaryButton,
   },
   rangeTabText: {
     ...typography.label,
     color: colors.textSecondary,
   },
   rangeTabTextSelected: {
-    color: colors.white,
+    color: colors.onPrimary,
   },
   inlineLoading: {
     padding: spacing.xl,
@@ -57,8 +56,7 @@ export const createStyles = (colors) => StyleSheet.create({
     color: colors.textSecondary,
   },
   summaryCard: {
-    ...shadows.card,
-    shadowColor: colors.shadow,
+    ...createShadows(colors).card,
     gap: spacing.sm,
     padding: spacing.lg,
     borderRadius: radii.lg,
@@ -108,8 +106,7 @@ export const createStyles = (colors) => StyleSheet.create({
     gap: spacing.md,
   },
   streakCard: {
-    ...shadows.card,
-    shadowColor: colors.shadow,
+    ...createShadows(colors).card,
     flex: 1,
     padding: spacing.md,
     borderRadius: radii.lg,
@@ -158,8 +155,7 @@ export const createStyles = (colors) => StyleSheet.create({
     gap: spacing.sm,
   },
   habitRowCard: {
-    ...shadows.card,
-    shadowColor: colors.shadow,
+    ...createShadows(colors).card,
     padding: spacing.md,
     borderRadius: radii.md,
     borderWidth: 1,

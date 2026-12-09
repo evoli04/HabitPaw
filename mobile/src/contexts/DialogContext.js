@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import { Ionicons } from '@expo/vector-icons';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAppTheme } from '../hooks/useAppTheme';
-import { spacing } from '../theme/spacing';
+import { layout, spacing } from '../theme/spacing';
 import { typography } from '../theme/typography';
 
 const DialogContext = createContext(null);
@@ -21,7 +21,12 @@ export function DialogProvider({ children }) {
       {children}
       <Modal visible={Boolean(dialog)} transparent animationType="fade" onRequestClose={hideDialog}>
         <View style={styles.root}>
-          <Pressable style={styles.backdrop} onPress={hideDialog} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Diyalogu kapat"
+            style={styles.backdrop}
+            onPress={hideDialog}
+          />
           <View accessibilityRole="alert" style={styles.card}>
             <View style={styles.icon}>
               <Ionicons
@@ -36,6 +41,8 @@ export function DialogProvider({ children }) {
               {actions.map((action, index) => (
                 <Pressable
                   key={`${action.text}-${index}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={action.accessibilityLabel || action.text}
                   onPress={() => {
                     hideDialog();
                     action.onPress?.();
@@ -46,7 +53,13 @@ export function DialogProvider({ children }) {
                     action.style === 'destructive' && styles.buttonDanger,
                   ]}
                 >
-                  <Text style={[styles.buttonText, action.style !== 'cancel' && styles.buttonTextPrimary]}>
+                  <Text
+                    style={[
+                      styles.buttonText,
+                      action.style !== 'cancel' && styles.buttonTextPrimary,
+                      action.style === 'destructive' && styles.buttonTextDanger,
+                    ]}
+                  >
                     {action.text}
                   </Text>
                 </Pressable>
@@ -67,15 +80,16 @@ export function useAppDialog() {
 
 const createStyles = (colors) => StyleSheet.create({
   root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(15,17,32,0.62)' },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.backdrop },
   card: { width: '100%', maxWidth: 430, padding: spacing.lg, borderRadius: 26, backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.border, shadowColor: colors.shadow, shadowOpacity: 0.2, shadowRadius: 24, elevation: 18 },
   icon: { width: 48, height: 48, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight, marginBottom: spacing.md },
   title: { ...typography.heading, color: colors.textPrimary },
   message: { ...typography.body, color: colors.textSecondary, marginTop: spacing.sm },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.lg },
-  button: { minHeight: 46, minWidth: 92, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 15, borderWidth: 1, borderColor: colors.border },
-  buttonPrimary: { backgroundColor: colors.primary, borderColor: colors.primary },
-  buttonDanger: { backgroundColor: colors.danger, borderColor: colors.danger },
+  button: { minHeight: layout.minTouchTarget, minWidth: 92, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md, borderRadius: 15, borderWidth: 1, borderColor: colors.border },
+  buttonPrimary: { backgroundColor: colors.primaryButton, borderColor: colors.primaryButton },
+  buttonDanger: { backgroundColor: colors.dangerButton, borderColor: colors.dangerButton },
   buttonText: { ...typography.label, color: colors.textPrimary },
-  buttonTextPrimary: { color: colors.white },
+  buttonTextPrimary: { color: colors.onPrimary },
+  buttonTextDanger: { color: colors.onDanger },
 });

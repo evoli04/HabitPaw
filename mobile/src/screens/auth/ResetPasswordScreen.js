@@ -181,6 +181,7 @@ export default function ResetPasswordScreen({ navigation, route }) {
                   <Text style={styles.error}>{formError}</Text>
                   <Pressable
                     accessibilityRole="link"
+                    accessibilityLabel={`Destek e-postası gönder: ${SUPPORT_EMAIL}`}
                     onPress={() =>
                       openExternalUrl(SUPPORT_MAILTO, (msg) =>
                         showDialog({ title: 'E-posta açılamadı', message: msg, tone: 'danger' }),

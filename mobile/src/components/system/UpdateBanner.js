@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { openExternalUrl } from '../../constants/legal';
 import { useAppDialog } from '../../contexts/DialogContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
-import { radii, spacing } from '../../theme/spacing';
+import { layout, radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export default function UpdateBanner({ latestVersion, updateUrl, onDismiss, includeTopInset = true }) {
@@ -36,14 +36,17 @@ export default function UpdateBanner({ latestVersion, updateUrl, onDismiss, incl
         accessibilityRole="button"
         accessibilityLabel="Uygulamayı güncelle"
         onPress={handleOpenUpdate}
-        style={({ pressed }) => [styles.actionButton, pressed && { opacity: 0.75 }]}
+        style={({ pressed }) => [styles.actionTouch, pressed && { opacity: 0.75 }]}
       >
-        <Text style={styles.actionText}>Güncelle</Text>
+        <View style={styles.actionButton}>
+          <Text maxFontSizeMultiplier={1.35} style={styles.actionText}>
+            Güncelle
+          </Text>
+        </View>
       </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Güncelleme bildirimini kapat"
-        hitSlop={10}
         onPress={onDismiss}
         style={({ pressed }) => [styles.closeButton, pressed && { opacity: 0.7 }]}
       >
@@ -59,8 +62,9 @@ const createStyles = (colors) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingBottom: 8,
+      paddingLeft: spacing.md,
+      paddingRight: spacing.xs,
+      paddingBottom: 4,
       backgroundColor: colors.primaryLight,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
@@ -71,18 +75,27 @@ const createStyles = (colors) =>
       fontWeight: '600',
       flex: 1,
     },
+    actionTouch: {
+      minHeight: layout.minTouchTarget,
+      minWidth: layout.minTouchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     actionButton: {
       paddingHorizontal: spacing.sm,
-      paddingVertical: 4,
+      paddingVertical: 6,
       borderRadius: radii.sm,
-      backgroundColor: colors.primary,
+      backgroundColor: colors.primaryButton,
     },
     actionText: {
       ...typography.caption,
-      color: colors.white,
+      color: colors.onPrimary,
       fontWeight: '700',
     },
     closeButton: {
-      padding: 2,
+      minWidth: layout.minTouchTarget,
+      minHeight: layout.minTouchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
   });

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { radii, spacing } from '../../theme/spacing';
-import { shadows } from '../../theme/shadows';
+import { createShadows } from '../../theme/shadows';
+import { layout, radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors) =>
@@ -14,7 +14,7 @@ export const createStyles = (colors) =>
       paddingTop: spacing.xs,
     },
     skipButton: {
-      minHeight: 40,
+      minHeight: layout.minTouchTarget,
       minWidth: 64,
       alignItems: 'center',
       justifyContent: 'center',
@@ -78,7 +78,7 @@ export const createStyles = (colors) =>
       fontWeight: '600',
     },
     flowCard: {
-      ...shadows.card,
+      ...createShadows(colors).card,
       width: '100%',
       padding: spacing.lg,
       borderRadius: radii.lg,
@@ -190,7 +190,12 @@ export const createStyles = (colors) =>
       flexDirection: 'row',
       justifyContent: 'center',
       alignItems: 'center',
-      gap: spacing.xs,
+    },
+    dotTouch: {
+      minWidth: layout.minTouchTarget,
+      minHeight: layout.minTouchTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     dot: {
       width: 8,

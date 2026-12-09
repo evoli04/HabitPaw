@@ -1,12 +1,11 @@
 import { StyleSheet } from 'react-native';
-import { shadows } from '../../theme/shadows';
+import { createShadows } from '../../theme/shadows';
 import { radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors) => StyleSheet.create({
   card: {
-    ...shadows.card,
-    shadowColor: colors.shadow,
+    ...createShadows(colors).card,
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
     borderWidth: 1,

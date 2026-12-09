@@ -20,6 +20,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ROUTES } from '../../constants/routes';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { layout } from '../../theme/spacing';
 import {
   AiNotConfiguredError,
   acceptHabitSuggestions,
@@ -188,6 +189,9 @@ export default function AiHabitAssistant() {
 
   const suggestions = Array.isArray(result?.suggestions) ? result.suggestions : [];
 
+  const bubbleBottom =
+    Math.max(insets.bottom, layout.tabBarBottomGap) + layout.tabBarHeight + layout.aiButtonGap;
+
   return (
     <>
       {!keyboardVisible ? (
@@ -197,15 +201,19 @@ export default function AiHabitAssistant() {
           onPress={() => setVisible(true)}
           style={({ pressed }) => [
             styles.bubble,
-            { bottom: Math.max(insets.bottom, 14) + 88 },
+            { bottom: bubbleBottom },
             pressed && styles.pressed,
           ]}
         >
           <View pointerEvents="none" style={styles.sparkle}>
-            <Text selectable={false} style={styles.sparkleText}>✦</Text>
+            <Text maxFontSizeMultiplier={1.35} selectable={false} style={styles.sparkleText}>
+              ✦
+            </Text>
           </View>
-          <Ionicons name="sparkles" size={25} color={colors.white} />
-          <Text selectable={false} style={styles.bubbleLabel}>Paw AI</Text>
+          <Ionicons name="sparkles" size={25} color={colors.onPrimary} />
+          <Text maxFontSizeMultiplier={1.35} selectable={false} style={styles.bubbleLabel}>
+            Paw AI
+          </Text>
         </Pressable>
       ) : null}
 
@@ -214,26 +222,24 @@ export default function AiHabitAssistant() {
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={styles.modalRoot}
         >
-          <Pressable style={styles.backdrop} onPress={close} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Paw AI asistanını kapat"
+            style={styles.backdrop}
+            onPress={close}
+          />
           <Animated.View
             style={[
               styles.panel,
               { paddingBottom: Math.max(insets.bottom, 20), transform: [{ translateY: dragY }] },
             ]}
           >
-            <View pointerEvents="none" style={styles.catPeek}>
-              <Image
-                source={require('../../../assets/cats/yandancat.png')}
-                resizeMode="contain"
-                style={styles.catPeekImage}
-              />
-            </View>
             <View style={styles.dragArea} {...dragResponder.panHandlers}>
               <View style={styles.handle} />
             </View>
             <View style={styles.header} {...dragResponder.panHandlers}>
               <View style={styles.aiIcon}>
-                <Ionicons name="sparkles" size={22} color={colors.white} />
+                <Ionicons name="sparkles" size={22} color={colors.onPrimary} />
               </View>
               <View style={styles.headerCopy}>
                 <Text style={styles.title}>Paw AI</Text>
@@ -249,10 +255,19 @@ export default function AiHabitAssistant() {
               {!result ? (
                 <>
                   <View style={styles.introCard}>
-                    <Text style={styles.introEmoji}>🐾</Text>
-                    <Text style={styles.introText}>
-                      Bana hedefini anlat. Yapay zeka, mevcut rutinlerini de dikkate alarak uygulanabilir öneriler hazırlasın.
-                    </Text>
+                    <View style={styles.introCopy}>
+                      <Text style={styles.introEmoji}>🐾</Text>
+                      <Text style={styles.introText}>
+                        Bana hedefini anlat. Yapay zeka, mevcut rutinlerini de dikkate alarak uygulanabilir öneriler hazırlasın.
+                      </Text>
+                    </View>
+                    <View pointerEvents="none" style={styles.catPeek}>
+                      <Image
+                        source={require('../../../assets/cats/yandancat.png')}
+                        resizeMode="contain"
+                        style={styles.catPeekImage}
+                      />
+                    </View>
                   </View>
                   <Text style={styles.label}>Hedefin nedir?</Text>
                   <TextInput
@@ -263,21 +278,32 @@ export default function AiHabitAssistant() {
                     multiline
                     maxLength={300}
                     editable={!loading}
+                    accessibilityLabel="Hedefin nedir"
                     style={styles.input}
                   />
                   <Text style={styles.label}>Günde ayırabileceğin süre</Text>
                   <View style={styles.chips}>
-                    {MINUTES.map((minutes) => (
-                      <Pressable
-                        key={minutes}
-                        onPress={() => setDailyMinutes(minutes)}
-                        style={[styles.chip, dailyMinutes === minutes && styles.chipActive]}
-                      >
-                        <Text style={[styles.chipText, dailyMinutes === minutes && styles.chipTextActive]}>
-                          {minutes} dk
-                        </Text>
-                      </Pressable>
-                    ))}
+                    {MINUTES.map((minutes) => {
+                      const isMinuteSelected = dailyMinutes === minutes;
+                      return (
+                        <Pressable
+                          key={minutes}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${minutes} dakika`}
+                          accessibilityState={{ selected: isMinuteSelected }}
+                          onPress={() => setDailyMinutes(minutes)}
+                          style={[styles.chip, isMinuteSelected && styles.chipActive]}
+                        >
+                          <Text
+                            maxFontSizeMultiplier={1.35}
+                            numberOfLines={1}
+                            style={[styles.chipText, isMinuteSelected && styles.chipTextActive]}
+                          >
+                            {`${minutes} dk`}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
                   {success ? (
                     <Text accessibilityRole="alert" style={styles.success}>
@@ -301,18 +327,21 @@ export default function AiHabitAssistant() {
                     </Pressable>
                   ) : null}
                   <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={loading ? 'Paw öneriler hazırlıyor' : 'Önerileri hazırla'}
+                    accessibilityState={{ disabled: loading, busy: loading }}
                     disabled={loading}
                     onPress={generate}
                     style={({ pressed }) => [styles.primaryButton, (pressed || loading) && styles.pressed]}
                   >
                     {loading ? (
                       <>
-                        <ActivityIndicator color={colors.white} />
+                        <ActivityIndicator color={colors.onPrimary} />
                         <Text style={styles.primaryButtonText}>Paw öneriler hazırlıyor…</Text>
                       </>
                     ) : (
                       <>
-                        <Ionicons name="sparkles" size={18} color={colors.white} />
+                        <Ionicons name="sparkles" size={18} color={colors.onPrimary} />
                         <Text style={styles.primaryButtonText}>Önerileri hazırla</Text>
                       </>
                     )}
@@ -325,7 +354,12 @@ export default function AiHabitAssistant() {
                       <Text style={styles.resultTitle}>Senin için öneriler</Text>
                       <Text style={styles.resultSubtitle}>Eklemek istediklerini seç</Text>
                     </View>
-                    <Pressable onPress={() => { setResult(null); setSelected([]); setError(''); }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Yeniden sor"
+                      onPress={() => { setResult(null); setSelected([]); setError(''); }}
+                      style={({ pressed }) => [styles.newSearchButton, pressed && styles.pressed]}
+                    >
                       <Text style={styles.newSearch}>Yeniden sor</Text>
                     </Pressable>
                   </View>
@@ -334,11 +368,14 @@ export default function AiHabitAssistant() {
                     return (
                       <Pressable
                         key={`${suggestion.title}-${index}`}
+                        accessibilityRole="checkbox"
+                        accessibilityLabel={`${suggestion.title}. ${suggestion.description}`}
+                        accessibilityState={{ checked: isSelected }}
                         onPress={() => toggleSuggestion(index)}
                         style={[styles.suggestion, isSelected && styles.suggestionSelected]}
                       >
                         <View style={[styles.check, isSelected && styles.checkSelected]}>
-                          {isSelected ? <Ionicons name="checkmark" size={17} color={colors.white} /> : null}
+                          {isSelected ? <Ionicons name="checkmark" size={17} color={colors.onPrimary} /> : null}
                         </View>
                         <View style={styles.suggestionCopy}>
                           <Text style={styles.suggestionTitle}>{suggestion.title}</Text>
@@ -354,6 +391,16 @@ export default function AiHabitAssistant() {
                     </Text>
                   ) : null}
                   <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      accepting
+                        ? 'Alışkanlıklar ekleniyor'
+                        : `Seçilen ${selected.length} alışkanlığı ekle`
+                    }
+                    accessibilityState={{
+                      disabled: accepting || selected.length === 0,
+                      busy: accepting,
+                    }}
                     disabled={accepting || selected.length === 0}
                     onPress={accept}
                     style={({ pressed }) => [
@@ -362,7 +409,7 @@ export default function AiHabitAssistant() {
                       selected.length === 0 && styles.disabled,
                     ]}
                   >
-                    {accepting ? <ActivityIndicator color={colors.white} /> : (
+                    {accepting ? <ActivityIndicator color={colors.onPrimary} /> : (
                       <Text style={styles.primaryButtonText}>Seçilenleri ekle ({selected.length})</Text>
                     )}
                   </Pressable>

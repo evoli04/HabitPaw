@@ -1,6 +1,9 @@
 import { Text, View } from 'react-native';
+import { useAppTheme } from '../../hooks/useAppTheme';
 
 export default function CoinIcon({ size = 26 }) {
+  const { colors } = useAppTheme();
+
   return (
     <View
       style={{
@@ -9,16 +12,16 @@ export default function CoinIcon({ size = 26 }) {
         borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#FFD54F',
+        backgroundColor: colors.coinGold,
         borderWidth: Math.max(2, size * 0.08),
-        borderColor: '#E6A817',
-        shadowColor: '#FFB300',
+        borderColor: colors.coinGoldBorder,
+        shadowColor: colors.coinGoldShadow,
         shadowOpacity: 0.35,
         shadowRadius: 5,
         elevation: 4,
       }}
     >
-      <Text style={{ fontSize: size * 0.48, color: '#8A5700', fontWeight: '900' }}>🐾</Text>
+      <Text style={{ fontSize: size * 0.48, color: colors.coinGoldText, fontWeight: '900' }}>🐾</Text>
     </View>
   );
 }

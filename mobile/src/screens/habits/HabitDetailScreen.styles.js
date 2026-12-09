@@ -1,9 +1,9 @@
 import { StyleSheet } from 'react-native';
 import { radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
-import { shadows } from '../../theme/shadows';
+import { createShadows } from '../../theme/shadows';
 
-export const createStyles = (colors, isDark = false) => StyleSheet.create({
+export const createStyles = (colors) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
   hero: { alignItems: 'center', gap: spacing.sm },
@@ -18,8 +18,8 @@ export const createStyles = (colors, isDark = false) => StyleSheet.create({
     overflow: 'hidden',
   },
   statusActive: {
-    color: colors.success,
-    backgroundColor: isDark ? 'rgba(74, 222, 128, 0.16)' : '#E8F8EF',
+    color: colors.successText,
+    backgroundColor: colors.successSurface,
   },
   statusInactive: {
     color: colors.textSecondary,
@@ -28,8 +28,7 @@ export const createStyles = (colors, isDark = false) => StyleSheet.create({
     borderColor: colors.border,
   },
   streakCard: {
-    ...shadows.card,
-    shadowColor: colors.shadow,
+    ...createShadows(colors).card,
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
     borderWidth: 1,
@@ -56,8 +55,7 @@ export const createStyles = (colors, isDark = false) => StyleSheet.create({
   streakLabel: { ...typography.caption, color: colors.textSecondary },
   lastCompleted: { ...typography.caption, color: colors.textSecondary, textAlign: 'center' },
   card: {
-    ...shadows.card,
-    shadowColor: colors.shadow,
+    ...createShadows(colors).card,
     backgroundColor: colors.surface,
     borderRadius: radii.lg,
     borderWidth: 1,

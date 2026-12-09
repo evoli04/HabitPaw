@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { radii, spacing } from '../../theme/spacing';
-import { shadows } from '../../theme/shadows';
+import { createShadows } from '../../theme/shadows';
 import { typography } from '../../theme/typography';
 
 export const createStyles = (colors) =>
@@ -9,7 +9,7 @@ export const createStyles = (colors) =>
     flex: { flex: 1 },
     content: { flexGrow: 1, padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.lg },
     card: {
-      ...shadows.card,
+      ...createShadows(colors).card,
       gap: spacing.md,
       padding: spacing.lg,
       borderRadius: radii.lg,

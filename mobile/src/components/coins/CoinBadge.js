@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCoins } from '../../contexts/CoinContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import CoinIcon from './CoinIcon';
@@ -8,29 +7,27 @@ import CoinIcon from './CoinIcon';
 export default function CoinBadge() {
   const { balance, isLoading } = useCoins();
   const { colors } = useAppTheme();
-  const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View
       accessible
-      pointerEvents="none"
       accessibilityLabel={isLoading ? 'Coin bakiyesi yükleniyor' : `Coin bakiyesi: ${balance}`}
-      style={[styles.badge, { top: insets.top + 12 }]}
+      style={styles.badge}
     >
       <CoinIcon size={25} />
-      <Text style={styles.value}>{isLoading ? '…' : balance}</Text>
+      <Text maxFontSizeMultiplier={1.35} style={styles.value}>
+        {isLoading ? '…' : balance}
+      </Text>
     </View>
   );
 }
 
 const createStyles = (colors) => StyleSheet.create({
   badge: {
-    position: 'absolute',
-    right: 18,
-    zIndex: 30,
     minWidth: 74,
-    height: 40,
+    minHeight: 40,
+    paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 20,
     flexDirection: 'row',
