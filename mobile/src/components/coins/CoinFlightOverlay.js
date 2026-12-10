@@ -115,7 +115,7 @@ export default function CoinFlightOverlay({ flights, overlayRef, overlayOrigin, 
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 999,
     elevation: 999,
   },

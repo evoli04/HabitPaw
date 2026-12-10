@@ -1,8 +1,8 @@
 import { StyleSheet } from 'react-native';
 export const styles = StyleSheet.create({
   root: { flex: 1 },
-  gradient: { ...StyleSheet.absoluteFillObject },
-  plain: { ...StyleSheet.absoluteFillObject },
+  gradient: { ...StyleSheet.absoluteFill },
+  plain: { ...StyleSheet.absoluteFill },
   pawTop: {
     position: 'absolute',
     top: 90,

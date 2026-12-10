@@ -19,7 +19,7 @@ export function DialogProvider({ children }) {
   return (
     <DialogContext.Provider value={{ showDialog, hideDialog }}>
       {children}
-      <Modal visible={Boolean(dialog)} transparent animationType="fade" onRequestClose={hideDialog}>
+      <Modal visible={Boolean(dialog)} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={hideDialog}>
         <View style={styles.root}>
           <Pressable
             accessibilityRole="button"
@@ -79,8 +79,8 @@ export function useAppDialog() {
 }
 
 const createStyles = (colors) => StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.backdrop },
+  root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.backdrop },
+  backdrop: { ...StyleSheet.absoluteFill },
   card: { width: '100%', maxWidth: 430, padding: spacing.lg, borderRadius: 26, backgroundColor: colors.surfaceElevated, borderWidth: 1, borderColor: colors.border, shadowColor: colors.shadow, shadowOpacity: 0.2, shadowRadius: 24, elevation: 18 },
   icon: { width: 48, height: 48, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryLight, marginBottom: spacing.md },
   title: { ...typography.heading, color: colors.textPrimary },

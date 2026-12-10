@@ -36,7 +36,7 @@ export const createStyles = (colors) => StyleSheet.create({
   sparkleText: { color: colors.onAccent, fontSize: 14, fontWeight: '900' },
   pressed: { opacity: 0.72, transform: [{ scale: 0.98 }] },
   modalRoot: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.backdrop },
+  backdrop: { ...StyleSheet.absoluteFill, backgroundColor: colors.backdrop },
   panel: {
     maxHeight: '88%',
     minHeight: '52%',

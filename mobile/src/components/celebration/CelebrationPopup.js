@@ -126,7 +126,7 @@ function ConfettiBurst({ colors, reduceMotionConfig, onDone }) {
 
 const confettiStyles = StyleSheet.create({
   container: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 20,
     elevation: 25,
   },

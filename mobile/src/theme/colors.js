@@ -12,7 +12,7 @@ export const lightColors = {
   accentBorder: '#B87A00',
   onAccent: '#4A380A',
   background: '#F7F6FC',
-  backgroundEnd: '#EEEAFE',
+  backgroundEnd: '#F1EEFE',
   surface: '#FFFFFF',
   surfaceElevated: '#FFFFFF',
   inputBackground: '#FFFFFF',
