@@ -65,7 +65,7 @@ export const createStyles = (colors) => StyleSheet.create({
     shadowRadius: 10,
     elevation: 7,
   },
-  claimButtonPressed: { opacity: 0.78, transform: [{ scale: 0.98 }] },
+  claimButtonPressed: { opacity: 0.85 },
   claimButtonText: { color: colors.onPrimary, fontSize: 17, fontWeight: '900' },
   dismissButton: {
     minHeight: layout.minTouchTarget,

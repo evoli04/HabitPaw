@@ -1,9 +1,81 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { useMotionReduced } from '../../hooks/useMotionReduced';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
 import { createStyles } from './ProgressBarChart.styles';
 
 const WEEKDAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+
+function AnimatedBarFill({
+  barHeightPercent,
+  barColor,
+  delayMs,
+  isFocused,
+  range,
+  pointsSignature,
+  reduced,
+  reduceMotionConfig,
+  fillStyle,
+}) {
+  const growProgress = useSharedValue(reduced ? 1 : 0);
+  const barPxHeight = useSharedValue(0);
+
+  useEffect(() => {
+    if (reduced) {
+      growProgress.value = 1;
+      return;
+    }
+    if (!isFocused) {
+      growProgress.value = 0;
+      return;
+    }
+
+    growProgress.value = 0;
+    growProgress.value = withDelay(
+      delayMs,
+      withTiming(1, {
+        duration: 380,
+        easing: Easing.out(Easing.cubic),
+        reduceMotion: reduceMotionConfig,
+      }),
+    );
+  }, [delayMs, growProgress, isFocused, pointsSignature, range, reduceMotionConfig, reduced]);
+
+  const barAnimatedStyle = useAnimatedStyle(() => {
+    const scale = growProgress.value;
+    const heightPx = barPxHeight.value;
+    if (heightPx <= 0) {
+      return { transform: [{ scaleY: scale }] };
+    }
+    return {
+      transform: [
+        { translateY: (heightPx * (1 - scale)) / 2 },
+        { scaleY: scale },
+      ],
+    };
+  });
+
+  return (
+    <Animated.View
+      onLayout={(event) => {
+        barPxHeight.value = event.nativeEvent.layout.height;
+      }}
+      style={[
+        fillStyle,
+        { height: `${barHeightPercent}%`, backgroundColor: barColor },
+        barAnimatedStyle,
+      ]}
+    />
+  );
+}
 
 function formatIsoDayLabel(dateString) {
   if (!dateString) return '';
@@ -24,6 +96,8 @@ function getDayNumber(dateString) {
 
 export default function ProgressBarChart({ points = [], range = 'week' }) {
   const { colors } = useAppTheme();
+  const { reduced, reduceMotionConfig } = useMotionReduced();
+  const isFocused = useSafeIsFocused();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [selectedDate, setSelectedDate] = useState(null);
 
@@ -37,6 +111,10 @@ export default function ProgressBarChart({ points = [], range = 'week' }) {
   );
 
   const isMonth = range === 'month';
+  const pointsSignature = useMemo(
+    () => points.map((p) => `${p.date}:${p.percent}`).join('|'),
+    [points],
+  );
 
   return (
     <View style={styles.card}>
@@ -85,6 +163,7 @@ export default function ProgressBarChart({ points = [], range = 'week' }) {
               ? String(dayNum)
               : ''
             : WEEKDAY_SHORT[point.weekday] ?? getDayNumber(point.date);
+          const delayMs = isMonth ? Math.min(index * 14, 280) : index * 45;
 
           return (
             <Pressable
@@ -111,11 +190,16 @@ export default function ProgressBarChart({ points = [], range = 'week' }) {
                 ]}
               >
                 {barHeightPercent > 0 ? (
-                  <View
-                    style={[
-                      styles.fill,
-                      { height: `${barHeightPercent}%`, backgroundColor: barColor },
-                    ]}
+                  <AnimatedBarFill
+                    barHeightPercent={barHeightPercent}
+                    barColor={barColor}
+                    delayMs={delayMs}
+                    isFocused={isFocused}
+                    range={range}
+                    pointsSignature={pointsSignature}
+                    reduced={reduced}
+                    reduceMotionConfig={reduceMotionConfig}
+                    fillStyle={styles.fill}
                   />
                 ) : null}
               </View>

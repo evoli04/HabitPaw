@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import AppBackground from '../../components/common/AppBackground';
@@ -36,7 +36,16 @@ export default function HomeScreen({ navigation }) {
   const [activeId, setActiveId] = useState(null);
   const [claimError, setClaimError] = useState(null);
   const [retryingClaim, setRetryingClaim] = useState(false);
-  const { canClaim, claimReward, getTodayCoins, refetch: refetchCoins } = useCoins();
+  const checkOriginsRef = useRef({});
+  const hasMountedListRef = useRef(false);
+  const {
+    canClaim,
+    claimReward,
+    getTodayCoins,
+    refetch: refetchCoins,
+    releaseCoinHold,
+    triggerCoinGain,
+  } = useCoins();
   const { celebrate } = useCelebration();
   const todayQuery = useQuery({ queryKey: ['habits', 'today'], queryFn: getTodayHabits });
   const allHabitsQuery = useQuery({ queryKey: ['habits'], queryFn: getHabits });
@@ -65,7 +74,7 @@ export default function HomeScreen({ navigation }) {
       let claimFailed = false;
 
       const claimPromise = shouldClaim
-        ? claimReward(variables.id)
+        ? claimReward(variables.id, { deferDisplay: true })
             .then((result) => {
               claimResult = result;
             })
@@ -101,11 +110,24 @@ export default function HomeScreen({ navigation }) {
       if (!didCelebrate && !claimFailed && claimResult?.awarded > 0 && !claimResult?.alreadyClaimed) {
         const remainingDelay = Math.max(0, 200 - (Date.now() - completedAt));
         feedback.coinsEarned(remainingDelay);
+        triggerCoinGain({
+          amount: claimResult.awarded,
+          sourceOrigin: checkOriginsRef.current[variables.id] ?? null,
+        });
+      } else {
+        releaseCoinHold();
       }
     },
   });
 
   const habits = todayQuery.data ?? [];
+  const initialStagger = !hasMountedListRef.current;
+
+  useEffect(() => {
+    if (habits.length > 0) {
+      hasMountedListRef.current = true;
+    }
+  }, [habits.length]);
 
   useEffect(() => {
     if (!allHabitsQuery.data) return;
@@ -120,6 +142,10 @@ export default function HomeScreen({ navigation }) {
     day: 'numeric',
     month: 'long',
   }).format(new Date());
+
+  const handleCheckOrigin = useCallback((habitId, origin) => {
+    checkOriginsRef.current[habitId] = origin;
+  }, []);
 
   const toggle = (habit) => {
     setActiveId(habit.id);
@@ -136,10 +162,16 @@ export default function HomeScreen({ navigation }) {
     if (!claimError || retryingClaim) return;
     setRetryingClaim(true);
     try {
-      const result = await claimReward(claimError.habitId);
+      const result = await claimReward(claimError.habitId, { deferDisplay: true });
       setClaimError(null);
       if (result?.awarded > 0 && !result?.alreadyClaimed) {
         feedback.coinsEarned(0);
+        triggerCoinGain({
+          amount: result.awarded,
+          sourceOrigin: checkOriginsRef.current[claimError.habitId] ?? null,
+        });
+      } else {
+        releaseCoinHold();
       }
     } catch (error) {
       setClaimError((current) =>
@@ -219,8 +251,10 @@ export default function HomeScreen({ navigation }) {
               <HabitCard
                 key={habit.id}
                 index={index}
+                initialStagger={initialStagger}
                 habit={habit}
                 toggling={mutation.isPending && activeId === habit.id}
+                onCheckOrigin={handleCheckOrigin}
                 onToggle={() => toggle(habit)}
               />
             ))}

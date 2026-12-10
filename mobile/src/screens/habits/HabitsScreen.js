@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import AppBackground from '../../components/common/AppBackground';
@@ -19,10 +19,18 @@ export default function HabitsScreen({ navigation }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { scrollBottomPadding } = useTabScrollPadding({ hasAiButton: true });
   const query = useQuery({ queryKey: ['habits'], queryFn: getHabits });
+  const hasMountedListRef = useRef(false);
+  const habits = query.data ?? [];
+  const initialStagger = !hasMountedListRef.current;
+
+  useEffect(() => {
+    if (habits.length > 0) {
+      hasMountedListRef.current = true;
+    }
+  }, [habits.length]);
 
   if (query.isLoading) return <LoadingScreen message="Alışkanlıkların yükleniyor…" />;
 
-  const habits = query.data ?? [];
   const activeHabits = habits.filter((habit) => habit.isActive !== false);
   const inactiveHabits = habits.filter((habit) => habit.isActive === false);
 
@@ -63,6 +71,7 @@ export default function HabitsScreen({ navigation }) {
                     <HabitCard
                       key={habit.id}
                       index={index}
+                      initialStagger={initialStagger}
                       habit={habit}
                       onPress={() => navigation.navigate(ROUTES.HABIT_DETAIL, { id: habit.id })}
                     />
@@ -78,6 +87,7 @@ export default function HabitsScreen({ navigation }) {
                     <HabitCard
                       key={habit.id}
                       index={index}
+                      initialStagger={initialStagger}
                       habit={habit}
                       onPress={() => navigation.navigate(ROUTES.HABIT_DETAIL, { id: habit.id })}
                     />

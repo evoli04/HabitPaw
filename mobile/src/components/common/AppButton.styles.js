@@ -21,7 +21,7 @@ export const createStyles = (colors) => StyleSheet.create({
   outline: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.primary },
   ghost: { backgroundColor: 'transparent' },
   disabled: { backgroundColor: colors.disabled, borderColor: colors.disabled },
-  pressed: { opacity: 0.88, transform: [{ scale: 0.985 }] },
+  pressed: { opacity: 0.88 },
   text: { ...typography.label, color: colors.onPrimary, textAlign: 'center' },
   primaryText: { color: colors.onPrimary },
   secondaryText: { color: colors.onSecondary },

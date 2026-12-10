@@ -1,18 +1,47 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { AccessibilityInfo, ActivityIndicator, Animated, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  Easing,
+  Extrapolation,
+  FadeInDown,
+  FadeOut,
+  interpolate,
+  interpolateColor,
+  LinearTransition,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { getFrequencyLabel } from '../../constants/habits';
 import { useAppTheme } from '../../hooks/useAppTheme';
+import { useMotionReduced } from '../../hooks/useMotionReduced';
 import { formatReminderTime } from '../../utils/timeUtils';
 import { createStyles } from './HabitCard.styles';
 
-function HabitCard({ habit, onPress, onToggle, toggling = false }) {
+function HabitCard({
+  habit,
+  index = 0,
+  initialStagger = false,
+  onPress,
+  onToggle,
+  onCheckOrigin,
+  toggling = false,
+}) {
   const time = formatReminderTime(habit.reminderTime);
   const { colors } = useAppTheme();
+  const { reduced, reduceMotionConfig } = useMotionReduced();
   const { width } = useWindowDimensions();
   const styles = useMemo(() => createStyles(colors, width < 360), [colors, width]);
-  const checkScale = useRef(new Animated.Value(1)).current;
-  const [reduceMotion, setReduceMotion] = useState(false);
+
+  const checkBoxRef = useRef(null);
+  const completed = Boolean(habit.completedToday);
+  const prevCompletedRef = useRef(completed);
+  const progress = useSharedValue(completed ? 1 : 0);
+  const boxScale = useSharedValue(1);
+
   const isInactive = habit.isActive === false;
   const streakCount =
     typeof habit.currentStreak === 'number'
@@ -22,48 +51,101 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
         : null;
 
   useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        if (mounted) setReduceMotion(Boolean(enabled));
-      })
-      .catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
-      setReduceMotion(Boolean(enabled));
-    });
-    return () => {
-      mounted = false;
-      subscription?.remove?.();
-    };
-  }, []);
+    const wasCompleted = prevCompletedRef.current;
+    prevCompletedRef.current = completed;
 
-  useEffect(() => {
-    if (!habit.completedToday || reduceMotion) {
-      checkScale.setValue(1);
-      return undefined;
+    if (reduced) {
+      progress.value = completed ? 1 : 0;
+      boxScale.value = 1;
+      return;
     }
 
-    const animation = Animated.sequence([
-      Animated.timing(checkScale, { toValue: 0.8, duration: 80, useNativeDriver: true }),
-      Animated.spring(checkScale, {
-        toValue: 1.1,
-        friction: 5,
-        tension: 140,
-        useNativeDriver: true,
-      }),
-      Animated.spring(checkScale, {
-        toValue: 1,
-        friction: 6,
-        tension: 120,
-        useNativeDriver: true,
-      }),
-    ]);
-    animation.start();
-    return () => animation.stop();
-  }, [checkScale, habit.completedToday, reduceMotion]);
+    if (wasCompleted === completed) return;
+
+    if (completed) {
+      progress.value = withTiming(1, {
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        reduceMotion: reduceMotionConfig,
+      });
+      boxScale.value = withSequence(
+        withTiming(1.2, {
+          duration: 110,
+          easing: Easing.out(Easing.cubic),
+          reduceMotion: reduceMotionConfig,
+        }),
+        withSpring(1, {
+          damping: 11,
+          stiffness: 360,
+          mass: 0.7,
+          reduceMotion: reduceMotionConfig,
+        }),
+      );
+      return;
+    }
+
+    progress.value = withTiming(0, {
+      duration: 150,
+      easing: Easing.inOut(Easing.quad),
+      reduceMotion: reduceMotionConfig,
+    });
+    boxScale.value = withTiming(1, {
+      duration: 150,
+      easing: Easing.out(Easing.quad),
+      reduceMotion: reduceMotionConfig,
+    });
+  }, [boxScale, completed, progress, reduceMotionConfig, reduced]);
+
+  const checkBoxAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: boxScale.value }],
+    backgroundColor: interpolateColor(progress.value, [0, 1], [colors.surface, colors.success]),
+    borderColor: interpolateColor(progress.value, [0, 1], [colors.primary, colors.success]),
+  }));
+
+  const checkIconAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [
+      {
+        scale: interpolate(progress.value, [0, 0.55, 1], [0.35, 0.85, 1], Extrapolation.CLAMP),
+      },
+    ],
+  }));
+
+  const titleAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(progress.value, [0, 1], [1, 0.78], Extrapolation.CLAMP),
+  }));
+
+  const handleTogglePress = () => {
+    if (!onToggle) return;
+    if (onCheckOrigin && checkBoxRef.current?.measureInWindow) {
+      checkBoxRef.current.measureInWindow((x, y, w, h) => {
+        if (w > 0 && h > 0) {
+          onCheckOrigin(habit.id, { x: x + w / 2, y: y + h / 2 });
+        }
+      });
+    }
+    onToggle();
+  };
+
+  const enteringAnim = reduced
+    ? undefined
+    : initialStagger
+      ? FadeInDown.duration(240).delay(Math.min(index, 6) * 45).reduceMotion(reduceMotionConfig)
+      : FadeInDown.duration(200).reduceMotion(reduceMotionConfig);
+  const exitingAnim = reduced
+    ? undefined
+    : FadeOut.duration(180).reduceMotion(reduceMotionConfig);
+  const layoutAnim = reduced
+    ? undefined
+    : LinearTransition.duration(220).reduceMotion(reduceMotionConfig);
 
   return (
-    <View style={[styles.animatedCard, isInactive && styles.inactiveCard]}>
+    <Animated.View
+      entering={enteringAnim}
+      exiting={exitingAnim}
+      layout={layoutAnim}
+      style={[styles.animatedCard, isInactive && styles.inactiveCard]}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${habit.title} alışkanlığı`}
@@ -72,29 +154,31 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
         style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       >
         {onToggle ? (
-          <Animated.View style={[styles.checkTouch, { transform: [{ scale: checkScale }] }]}>
+          <View ref={checkBoxRef} collapsable={false} style={styles.checkTouch}>
             <Pressable
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: Boolean(habit.completedToday) }}
+              accessibilityState={{ checked: completed }}
               accessibilityLabel={
-                habit.completedToday
+                completed
                   ? `${habit.title} tamamlandı, geri almak için dokun`
                   : `${habit.title} tamamlandı olarak işaretle`
               }
               disabled={toggling}
               hitSlop={8}
-              onPress={onToggle}
+              onPress={handleTogglePress}
               style={styles.checkTouch}
             >
-              <View style={[styles.check, habit.completedToday && styles.checked]}>
+              <Animated.View style={[styles.check, checkBoxAnimatedStyle]}>
                 {toggling ? (
-                  <ActivityIndicator size="small" color={habit.completedToday ? colors.onSuccess : colors.primary} />
-                ) : habit.completedToday ? (
-                  <Ionicons name="checkmark" size={20} color={colors.onSuccess} />
-                ) : null}
-              </View>
+                  <ActivityIndicator size="small" color={completed ? colors.onSuccess : colors.primary} />
+                ) : (
+                  <Animated.View pointerEvents="none" style={checkIconAnimatedStyle}>
+                    <Ionicons name="checkmark" size={20} color={colors.onSuccess} />
+                  </Animated.View>
+                )}
+              </Animated.View>
             </Pressable>
-          </Animated.View>
+          </View>
         ) : (
           <View style={[styles.icon, isInactive && styles.iconInactive]}>
             <Ionicons
@@ -105,9 +189,11 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
           </View>
         )}
         <View style={styles.content}>
-          <Text style={[styles.title, habit.completedToday && styles.completed]} numberOfLines={2}>
-            {habit.title}
-          </Text>
+          <Animated.View style={titleAnimatedStyle}>
+            <Text style={[styles.title, completed && styles.completed]} numberOfLines={2}>
+              {habit.title}
+            </Text>
+          </Animated.View>
           {habit.description ? (
             <Text style={styles.description} numberOfLines={2}>
               {habit.description}
@@ -122,7 +208,7 @@ function HabitCard({ habit, onPress, onToggle, toggling = false }) {
         </View>
         {onPress ? <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} /> : null}
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
