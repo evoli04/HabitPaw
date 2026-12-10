@@ -18,7 +18,8 @@ export default function ShopScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const {
     ready,
-    items,
+    accessoryItems,
+    powerUpItems,
     balance,
     equippedItem,
     isLoading,
@@ -34,8 +35,53 @@ export default function ShopScreen() {
   const { showDialog } = useAppDialog();
   const [busyItemId, setBusyItemId] = useState(null);
 
+  const handleFreezeAction = (item) => {
+    const quantity = item.quantity ?? 0;
+    if (quantity >= (item.maxQuantity ?? 2)) return;
+    if (balance < item.price) {
+      showDialog({
+        title: 'Biraz daha coin lazım',
+        message: `${item.name} için ${item.price - balance} coin daha kazanmalısın. Alışkanlıklarını tamamlayarak coin toplayabilirsin.`,
+      });
+      return;
+    }
+    showDialog({
+      title: `${item.name} satın alınsın mı?`,
+      message: `${item.price} coin harcanacak. Kalan bakiyen ${balance - item.price} coin olacak.`,
+      actions: [
+        { text: 'Vazgeç', style: 'cancel' },
+        {
+          text: 'Satın al',
+          onPress: async () => {
+            setBusyItemId(item.id);
+            try {
+              await purchaseItem(item.id);
+              feedback.purchaseSuccess();
+              showDialog({
+                title: 'Dondurma hazır!',
+                message: 'Bir gün kaçırırsan serin otomatik korunacak.',
+              });
+            } catch (purchaseError) {
+              showDialog({
+                title: 'Satın alma başarısız',
+                message: purchaseError.message,
+                tone: 'danger',
+              });
+            } finally {
+              setBusyItemId(null);
+            }
+          },
+        },
+      ],
+    });
+  };
+
   const handleItemAction = async (item) => {
     if (!ready || isMutating || busyItemId) return;
+    if (item.consumable) {
+      handleFreezeAction(item);
+      return;
+    }
 
     if (item.owned) {
       setBusyItemId(item.id);
@@ -150,9 +196,67 @@ export default function ShopScreen() {
                   {equippedItem ? `${equippedItem.name} kuşanıldı` : 'Henüz bir aksesuar kuşanılmadı'}
                 </Text>
               </View>
+              {powerUpItems.length > 0 ? (
+                <>
+                  <Text style={styles.sectionTitle}>Güçlendirici</Text>
+                  <View style={styles.grid}>
+                    {powerUpItems.map((item) => {
+                      const busy = busyItemId === item.id;
+                      const quantity = item.quantity ?? 0;
+                      const maxQuantity = item.maxQuantity ?? 2;
+                      const maxed = quantity >= maxQuantity;
+                      return (
+                        <View key={item.id} style={styles.itemCard}>
+                          <View style={styles.itemVisual}>
+                            <Ionicons name="snow" size={36} color={colors.primary} />
+                          </View>
+                          <Text style={styles.itemName}>{item.name}</Text>
+                          <Text style={styles.itemDescription}>{item.description}</Text>
+                          <View style={[styles.statusBadge, styles.statusBadgeOwned]}>
+                            <Ionicons name="bag-check-outline" size={16} color={colors.primary} />
+                            <Text
+                              maxFontSizeMultiplier={1.35}
+                              style={[styles.statusBadgeText, styles.statusBadgeTextOwned]}
+                            >
+                              {`Elinde: ${quantity}/${maxQuantity}`}
+                            </Text>
+                          </View>
+                          <View style={styles.priceRow}>
+                            <CoinIcon size={22} />
+                            <Text style={styles.price}>{item.price}</Text>
+                          </View>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={maxed ? `${item.name} maksimum` : `${item.name} satın al`}
+                            accessibilityState={{ disabled: maxed }}
+                            disabled={maxed || isMutating || Boolean(busyItemId)}
+                            onPress={() => handleItemAction(item)}
+                            style={({ pressed }) => [
+                              styles.action,
+                              maxed && styles.actionOwned,
+                              (pressed || busy) && styles.actionPressed,
+                            ]}
+                          >
+                            {busy ? (
+                              <ActivityIndicator size="small" color={colors.onPrimary} />
+                            ) : (
+                              <Text
+                                maxFontSizeMultiplier={1.35}
+                                style={[styles.actionText, maxed && styles.actionOwnedText]}
+                              >
+                                {maxed ? 'Maksimum' : 'Satın al'}
+                              </Text>
+                            )}
+                          </Pressable>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </>
+              ) : null}
               <Text style={styles.sectionTitle}>Aksesuarlar</Text>
               <View style={styles.grid}>
-                {items.map((item) => {
+                {accessoryItems.map((item) => {
                   const busy = busyItemId === item.id;
                   const actionLabel = item.equipped ? 'Çıkar' : item.owned ? 'Kuşan' : 'Satın al';
                   return (

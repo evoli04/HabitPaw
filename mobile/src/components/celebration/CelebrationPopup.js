@@ -293,7 +293,6 @@ function CelebrationPopup({
     transform: [{ scale: catScale.value }],
   }));
 
-  // streak-milestone will be connected in step 3.
   const isStreakMilestone = type === 'streak-milestone';
   const titleText =
     customTitle ||
@@ -307,7 +306,7 @@ function CelebrationPopup({
     (isStreakMilestone
       ? 'Düzenli adımlarınla büyük bir seri yakaladın.'
       : 'Bugünkü tüm alışkanlıklarını tamamladın.');
-  const showTodayCoins = !isStreakMilestone && typeof todayCoins === 'number' && todayCoins > 0;
+  const showTodayCoins = typeof todayCoins === 'number' && todayCoins > 0;
 
   return (
     <Modal visible={modalVisible} transparent animationType="none" onRequestClose={handleRequestClose}>

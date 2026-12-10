@@ -23,6 +23,7 @@ import { getProfile } from '../../services/profileService';
 import { syncAllHabitReminders } from '../../services/notificationService';
 import { getDisplayName } from '../../utils/displayName';
 import { useCoins } from '../../contexts/CoinContext';
+import { useGamification } from '../../contexts/GamificationContext';
 import { createStyles } from './HomeScreen.styles';
 
 export default function HomeScreen({ navigation }) {
@@ -47,16 +48,18 @@ export default function HomeScreen({ navigation }) {
     triggerCoinGain,
   } = useCoins();
   const { celebrate } = useCelebration();
+  const { applyCompleteResult, releaseDeferredBadges, invalidateGamification } = useGamification();
   const todayQuery = useQuery({ queryKey: ['habits', 'today'], queryFn: getTodayHabits });
   const allHabitsQuery = useQuery({ queryKey: ['habits'], queryFn: getHabits });
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
   const mutation = useMutation({
     mutationFn: ({ id, completed }) => (completed ? uncompleteHabit(id) : completeHabit(id)),
     onSettled: () => setActiveId(null),
-    onSuccess: async (_response, variables) => {
+    onSuccess: async (response, variables) => {
       if (variables.completed) {
         feedback.habitUncompleted();
         setClaimError((current) => (current?.habitId === variables.id ? null : current));
+        invalidateGamification();
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
           queryClient.invalidateQueries({ queryKey: ['habits'] }),
@@ -66,7 +69,23 @@ export default function HomeScreen({ navigation }) {
       }
 
       const completedAt = Date.now();
+      const gamification = response?.gamification ?? null;
+      const milestone = typeof gamification?.milestone === 'number' ? gamification.milestone : null;
+      const bonusCoins =
+        gamification?.perfectDay?.bonusAwarded && typeof gamification.perfectDay.bonus === 'number'
+          ? gamification.perfectDay.bonus
+          : 0;
       feedback.habitCompleted();
+      if (gamification) {
+        // A milestone popup replaces the badge toast for its own streak badge.
+        applyCompleteResult(gamification, {
+          handledBadgeIds: milestone ? [`streak_${milestone}`] : [],
+          deferBadges: true,
+        });
+        if (gamification.streak?.extendedToday && !milestone) {
+          feedback.streakExtended();
+        }
+      }
       setClaimError((current) => (current?.habitId === variables.id ? null : current));
 
       const shouldClaim = canClaim(variables.id);
@@ -100,18 +119,40 @@ export default function HomeScreen({ navigation }) {
         listToCheck.length > 0 && listToCheck.every((habit) => habit.completedToday);
 
       let didCelebrate = false;
-      if (reachedFullDay) {
+      if (milestone || reachedFullDay) {
+        // The ledger must contain the perfect-day bonus before today's coin total is read.
+        await queryClient.refetchQueries({ queryKey: ['coins'] }).catch(() => undefined);
+      }
+      if (milestone) {
+        didCelebrate = await celebrate({
+          type: 'streak-milestone',
+          days: milestone,
+          message: reachedFullDay
+            ? `Paw seninle gurur duyuyor! ${milestone} gün üst üste ve bugünün tüm alışkanlıkları tamam.`
+            : `${milestone} gün üst üste! Paw patilerini çırpıyor, böyle devam et.`,
+          todayCoins: reachedFullDay ? getTodayCoins() : null,
+          alsoDayComplete: reachedFullDay,
+        });
+      }
+      if (!didCelebrate && reachedFullDay) {
         didCelebrate = await celebrate({
           type: 'day-complete',
           todayCoins: getTodayCoins(),
         });
       }
 
+      // Toasts wait for the popup (if any) to close; the queue is paused while a celebration is open.
+      if (gamification) {
+        releaseDeferredBadges(
+          (gamification.newBadges ?? []).filter((badge) => badge.id !== `streak_${milestone}`),
+        );
+      }
+
       if (!didCelebrate && !claimFailed && claimResult?.awarded > 0 && !claimResult?.alreadyClaimed) {
         const remainingDelay = Math.max(0, 200 - (Date.now() - completedAt));
         feedback.coinsEarned(remainingDelay);
         triggerCoinGain({
-          amount: claimResult.awarded,
+          amount: claimResult.awarded + bonusCoins,
           sourceOrigin: checkOriginsRef.current[variables.id] ?? null,
         });
       } else {

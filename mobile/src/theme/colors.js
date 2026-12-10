@@ -40,6 +40,8 @@ export const lightColors = {
   coinGoldBorder: '#E6A817',
   coinGoldShadow: '#FFB300',
   coinGoldText: '#6E4500',
+  flame: '#D9480F',
+  flameSurface: '#FFF0E5',
   shadow: '#242333',
   white: '#FFFFFF',
 };
@@ -86,6 +88,8 @@ export const darkColors = {
   coinGoldBorder: '#E6A817',
   coinGoldShadow: '#FFB300',
   coinGoldText: '#6E4500',
+  flame: '#FF9A52',
+  flameSurface: '#3A2B27',
   shadow: '#000000',
   white: '#FFFFFF',
 };

@@ -8,6 +8,7 @@ import CoinIcon from '../../components/coins/CoinIcon';
 import AppBackground from '../../components/common/AppBackground';
 import AppButton from '../../components/common/AppButton';
 import ScreenTopBar from '../../components/common/ScreenTopBar';
+import BadgesGrid from '../../components/gamification/BadgesGrid';
 import { PRIVACY_URL, TERMS_URL, openExternalUrl } from '../../constants/legal';
 import { ROUTES } from '../../constants/routes';
 import { useCoins } from '../../contexts/CoinContext';
@@ -119,6 +120,7 @@ export default function ProfileScreen({ navigation }) {
               </View>
             ) : null}
           </View>
+          <BadgesGrid />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Paw mağazasını aç"

@@ -148,14 +148,14 @@ export default function ProgressScreen({ navigation }) {
                     <Ionicons name="flame-outline" size={22} color={colors.primary} />
                   </View>
                   <Text style={styles.streakValue}>{summary.currentStreak} gün</Text>
-                  <Text style={styles.streakLabel}>Mevcut seri</Text>
+                  <Text style={styles.streakLabel}>Mükemmel gün serisi</Text>
                 </View>
                 <View style={styles.streakCard}>
                   <View style={[styles.streakIcon, { backgroundColor: colors.primaryLight }]}>
                     <Ionicons name="trophy-outline" size={22} color={colors.accentText} />
                   </View>
                   <Text style={styles.streakValue}>{summary.longestStreak} gün</Text>
-                  <Text style={styles.streakLabel}>En uzun seri</Text>
+                  <Text style={styles.streakLabel}>En uzun mükemmel gün serisi</Text>
                 </View>
               </View>
 

@@ -43,6 +43,9 @@ export function ShopProvider({ children, userId }) {
         );
       }
       queryClient.invalidateQueries({ queryKey: ['coins'] });
+      // A purchase can earn a badge (first_purchase) and a freeze changes the streak card.
+      queryClient.invalidateQueries({ queryKey: ['streak'] });
+      queryClient.invalidateQueries({ queryKey: ['badges'] });
     },
     [queryClient, userId],
   );
@@ -62,13 +65,17 @@ export function ShopProvider({ children, userId }) {
     [shopQuery.data?.items],
   );
 
+  const accessoryItems = useMemo(() => items.filter((item) => !item.consumable), [items]);
+  const powerUpItems = useMemo(() => items.filter((item) => item.consumable), [items]);
+  const streakFreezes = shopQuery.data?.streakFreezes ?? null;
+
   const ownedItemIds = useMemo(
-    () => items.filter((item) => item.owned).map((item) => item.id),
+    () => items.filter((item) => item.owned && !item.consumable).map((item) => item.id),
     [items],
   );
 
   const equippedItem = useMemo(
-    () => items.find((item) => item.equipped) ?? null,
+    () => items.find((item) => item.equipped && !item.consumable) ?? null,
     [items],
   );
 
@@ -95,6 +102,9 @@ export function ShopProvider({ children, userId }) {
     () => ({
       ready,
       items,
+      accessoryItems,
+      powerUpItems,
+      streakFreezes,
       balance,
       ownedItemIds,
       equippedItem,
@@ -110,6 +120,9 @@ export function ShopProvider({ children, userId }) {
       isMutating: purchaseMutation.isPending || equipMutation.isPending,
     }),
     [
+      accessoryItems,
+      powerUpItems,
+      streakFreezes,
       balance,
       equipItem,
       equipMutation.isPending,

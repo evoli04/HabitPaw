@@ -190,7 +190,12 @@ function HabitCard({
         )}
         <View style={styles.content}>
           <Animated.View style={titleAnimatedStyle}>
-            <Text style={[styles.title, completed && styles.completed]} numberOfLines={2}>
+            {/* key remounts the Text on toggle: Android does not repaint a changed textDecorationLine on a mounted Text. */}
+            <Text
+              key={completed ? 'title-done' : 'title-open'}
+              style={[styles.title, completed && styles.completed]}
+              numberOfLines={2}
+            >
               {habit.title}
             </Text>
           </Animated.View>

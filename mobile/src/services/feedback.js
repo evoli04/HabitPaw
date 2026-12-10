@@ -14,6 +14,7 @@ let hapticsEnabled = true;
 let initialized = false;
 let initPromise = null;
 let coinTimer = null;
+let streakTimer = null;
 const players = {};
 
 function warnDev(message, error) {
@@ -62,6 +63,10 @@ export function setSoundPreference(enabled) {
   if (!soundEnabled && coinTimer) {
     clearTimeout(coinTimer);
     coinTimer = null;
+  }
+  if (!soundEnabled && streakTimer) {
+    clearTimeout(streakTimer);
+    streakTimer = null;
   }
 }
 
@@ -129,6 +134,22 @@ export const feedback = {
       coinTimer = null;
       playSound('coin');
     }, delayMs);
+  },
+
+  /** Streak counter went up. Delayed so it does not stack on the completion haptic. */
+  streakExtended(delayMs = 260) {
+    if (streakTimer) clearTimeout(streakTimer);
+    streakTimer = setTimeout(() => {
+      streakTimer = null;
+      triggerImpact(Haptics.ImpactFeedbackStyle.Medium);
+      playSound('complete');
+    }, Math.max(0, delayMs));
+  },
+
+  /** Light cue for the badge toast (no full celebration). */
+  badgeEarned() {
+    triggerNotification(Haptics.NotificationFeedbackType.Success);
+    playSound('coin');
   },
 
   habitUncompleted() {

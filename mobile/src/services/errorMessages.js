@@ -30,6 +30,7 @@ const ERROR_MESSAGES_BY_CODE = {
   SHOP_ITEM_NOT_FOUND: 'Seçilen mağaza ürünü bulunamadı.',
   HABIT_NOT_FOUND: 'Alışkanlık bulunamadı.',
   HABIT_NOT_COMPLETED: 'Ödülü alabilmek için önce alışkanlığı bugün tamamlamalısın.',
+  FREEZE_LIMIT_REACHED: 'En fazla 2 dondurma taşıyabilirsin.',
   REWARD_ALREADY_CLAIMED: 'Bugünkü ödülü zaten aldın.',
 
   // BYOK / LLM codes

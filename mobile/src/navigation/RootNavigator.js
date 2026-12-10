@@ -1,6 +1,7 @@
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import LoadingScreen from '../components/common/LoadingScreen';
 import { CelebrationProvider } from '../contexts/CelebrationContext';
+import { GamificationProvider } from '../contexts/GamificationContext';
 import { FeedbackProvider } from '../contexts/FeedbackContext';
 import { OnboardingProvider, useOnboarding } from '../contexts/OnboardingContext';
 import { useAppTheme } from '../hooks/useAppTheme';
@@ -36,7 +37,9 @@ function RootNavigatorContent() {
     <NavigationContainer theme={navigationTheme}>
       {session ? (
         <CelebrationProvider key={session.user.id} userId={session.user.id}>
-          <AppNavigator key={session.user.id} />
+          <GamificationProvider userId={session.user.id}>
+            <AppNavigator key={session.user.id} />
+          </GamificationProvider>
         </CelebrationProvider>
       ) : (
         <AuthNavigator showOnboarding={!hasSeenOnboarding} />

@@ -4,9 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { spacing } from '../../theme/spacing';
 import CoinBadge from '../coins/CoinBadge';
+import StreakCounter from '../gamification/StreakCounter';
 
 /**
- * Opaque safe-area top bar for main tab screens with a right-aligned CoinBadge.
+ * Opaque safe-area top bar for main tab screens with a StreakCounter on the left and a right-aligned CoinBadge.
  */
 export default function ScreenTopBar() {
   const { colors } = useAppTheme();
@@ -15,7 +16,9 @@ export default function ScreenTopBar() {
   return (
     <SafeAreaView edges={['top']} style={styles.safeArea}>
       <View style={styles.bar}>
-        <View style={styles.leftSlot} />
+        <View style={styles.leftSlot}>
+          <StreakCounter />
+        </View>
         <CoinBadge />
       </View>
     </SafeAreaView>
@@ -40,5 +43,6 @@ const createStyles = (colors) =>
     },
     leftSlot: {
       flex: 1,
+      alignItems: 'flex-start',
     },
   });

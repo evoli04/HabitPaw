@@ -184,7 +184,7 @@ export function CoinProvider({ children, userId }) {
     const today = localTodayKey();
     return list.reduce(
       (sum, tx) =>
-        tx.type === 'habit_reward' && tx.rewardDate === today
+        (tx.type === 'habit_reward' || tx.type === 'perfect_day_bonus') && tx.rewardDate === today
           ? sum + (typeof tx.amount === 'number' ? tx.amount : 0)
           : sum,
       0,
