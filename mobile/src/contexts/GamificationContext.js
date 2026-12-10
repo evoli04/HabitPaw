@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import BadgeToast from '../components/gamification/BadgeToast';
 import { feedback } from '../services/feedback';
 import { getBadges, getStreak, markBadgesSeen } from '../services/gamificationService';
+import { syncStreakRiskReminder } from '../services/notificationService';
 import { applyCompleteToStreak } from '../utils/streakState';
 import { useCelebration } from './CelebrationContext';
 
@@ -35,6 +36,12 @@ export function GamificationProvider({ children, userId }) {
     queryFn: getBadges,
     enabled: Boolean(userId),
   });
+
+  // Re-plan the evening streak reminder on every streak update (open, complete, undo).
+  useEffect(() => {
+    if (!userId || !streakQuery.data) return;
+    syncStreakRiskReminder(streakQuery.data).catch(() => undefined);
+  }, [streakQuery.data, userId]);
 
   const reportSeen = useCallback(
     (ids) => {

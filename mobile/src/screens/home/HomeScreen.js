@@ -1,8 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import AppBackground from '../../components/common/AppBackground';
-import EmptyState from '../../components/common/EmptyState';
 import ErrorState from '../../components/common/ErrorState';
 import LoadingScreen from '../../components/common/LoadingScreen';
 import ScreenTopBar from '../../components/common/ScreenTopBar';
@@ -10,11 +10,13 @@ import CatCharacter from '../../components/cat/CatCharacter';
 import CatMoodMessage from '../../components/cat/CatMoodMessage';
 import DailyProgressCard from '../../components/habits/DailyProgressCard';
 import HabitActionButton from '../../components/habits/HabitActionButton';
+import FirstHabitPicker from '../../components/habits/FirstHabitPicker';
 import HabitCard from '../../components/habits/HabitCard';
+import { PENDING_FIRST_HABIT_KEY } from '../../constants/habits';
 import { ROUTES } from '../../constants/routes';
 import { useAuth } from '../../hooks/useAuth';
 import { useCelebration } from '../../contexts/CelebrationContext';
-import { completeHabit, getHabits, getTodayHabits, uncompleteHabit } from '../../services/habitService';
+import { completeHabit, createHabit, getHabits, getTodayHabits, uncompleteHabit } from '../../services/habitService';
 import { feedback } from '../../services/feedback';
 import { getCatMood } from '../../utils/catMood';
 import { useAppTheme } from '../../hooks/useAppTheme';
@@ -161,6 +163,50 @@ export default function HomeScreen({ navigation }) {
     },
   });
 
+  const firstHabitMutation = useMutation({
+    mutationFn: (title) => createHabit({ title, frequency: 'daily' }),
+    onSuccess: async () => {
+      invalidateGamification();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['habits', 'today'] }),
+        queryClient.invalidateQueries({ queryKey: ['habits'] }),
+        queryClient.invalidateQueries({ queryKey: ['progress'] }),
+      ]);
+    },
+  });
+  const pendingCheckedRef = useRef(false);
+
+  // Habit chosen in onboarding before sign-in: create it once, then forget it.
+  useEffect(() => {
+    if (pendingCheckedRef.current) return;
+    if (!allHabitsQuery.isFetchedAfterMount || allHabitsQuery.isFetching || !Array.isArray(allHabitsQuery.data)) return;
+    pendingCheckedRef.current = true;
+    const hasHabits = allHabitsQuery.data.length > 0;
+    (async () => {
+      const raw = await AsyncStorage.getItem(PENDING_FIRST_HABIT_KEY).catch(() => null);
+      if (!raw) return;
+      let pending = null;
+      try {
+        pending = JSON.parse(raw);
+      } catch {
+        pending = null;
+      }
+      const title = typeof pending?.title === 'string' ? pending.title.trim().slice(0, 100) : '';
+      if (hasHabits || !title) {
+        await AsyncStorage.removeItem(PENDING_FIRST_HABIT_KEY).catch(() => undefined);
+        return;
+      }
+      try {
+        await firstHabitMutation.mutateAsync(title);
+        await AsyncStorage.removeItem(PENDING_FIRST_HABIT_KEY).catch(() => undefined);
+      } catch {
+        // Keep the record; the picker below still lets the user add a habit.
+        pendingCheckedRef.current = false;
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allHabitsQuery.data, allHabitsQuery.isFetchedAfterMount, allHabitsQuery.isFetching]);
+
   const habits = todayQuery.data ?? [];
   const initialStagger = !hasMountedListRef.current;
 
@@ -282,9 +328,14 @@ export default function HomeScreen({ navigation }) {
         {todayQuery.isError ? (
           <ErrorState message={todayQuery.error.message} onRetry={todayQuery.refetch} />
         ) : habits.length === 0 ? (
-          <EmptyState
+          <FirstHabitPicker
             title="İlk alışkanlığını ekleyelim"
-            message="Paw, seninle birlikte yeni bir rutin oluşturmaya hazır."
+            message="Paw seninle yeni bir rutin kurmaya hazır. Birine dokun, hemen eklensin."
+            disabled={firstHabitMutation.isPending}
+            onSelect={(title) => {
+              AsyncStorage.removeItem(PENDING_FIRST_HABIT_KEY).catch(() => undefined);
+              firstHabitMutation.mutate(title);
+            }}
           />
         ) : (
           <View style={styles.list}>

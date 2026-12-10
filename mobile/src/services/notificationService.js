@@ -1,11 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
+import {
+  MAX_REMINDER_TRIGGERS,
+  canRotate,
+  planAllReminders,
+  planHabit,
+  planStreakRisk,
+} from '../utils/reminderPlan';
 import { formatReminderTime } from '../utils/timeUtils';
 
 const CHANNEL_ID = 'habit-reminders';
 const NOTIFICATION_KEY_PREFIX = 'habitpaw_notification_';
 const storageKey = (habitId) => `${NOTIFICATION_KEY_PREFIX}${habitId}`;
+const STREAK_RISK_ID = 'habitpaw-streak-risk';
+export const STREAK_REMINDER_PREF_KEY = 'habitpaw_streak_reminder_enabled';
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 let handlerConfigured = false;
 
@@ -88,6 +97,63 @@ export async function cancelAllHabitReminders() {
   await Notifications.cancelAllScheduledNotificationsAsync().catch(() => undefined);
 }
 
+async function scheduleTriggers(Notifications, triggers) {
+  return Promise.all(
+    triggers.map((item) =>
+      Notifications.scheduleNotificationAsync({
+        content: {
+          title: item.title,
+          body: item.body,
+          data: { habitId: item.habitId },
+          sound: 'default',
+        },
+        trigger: item.weekday == null
+          ? {
+              type: Notifications.SchedulableTriggerInputTypes.DAILY,
+              hour: item.hour,
+              minute: item.minute,
+              channelId: CHANNEL_ID,
+            }
+          : {
+              type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+              weekday: item.weekday,
+              hour: item.hour,
+              minute: item.minute,
+              channelId: CHANNEL_ID,
+            },
+      }),
+    ),
+  );
+}
+
+/** Triggers currently stored for every habit except `exceptId`. */
+async function countStoredTriggers(exceptId) {
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter(
+      (key) => key.startsWith(NOTIFICATION_KEY_PREFIX) && key !== storageKey(exceptId),
+    );
+    const entries = await AsyncStorage.multiGet(keys);
+    return entries.reduce((sum, [, value]) => {
+      try {
+        const parsed = JSON.parse(value);
+        return sum + (Array.isArray(parsed) ? parsed.length : 1);
+      } catch {
+        return sum + 1;
+      }
+    }, 0);
+  } catch {
+    return 0;
+  }
+}
+
+async function scheduleHabit(Notifications, habit, time, rotate) {
+  const triggers = planHabit(habit, time, rotate);
+  if (triggers.length === 0) return false;
+  const ids = await scheduleTriggers(Notifications, triggers);
+  await AsyncStorage.setItem(storageKey(habit.id), JSON.stringify(ids));
+  return true;
+}
+
 export async function syncHabitReminder(habit) {
   const Notifications = getNotifications();
   if (!Notifications) return false;
@@ -100,42 +166,14 @@ export async function syncHabitReminder(habit) {
   if (!permitted) {
     throw new Error('Bildirim izni verilmedi. Telefon ayarlarından HabitPaw bildirimlerini açabilirsin.');
   }
-
-  const [hour, minute] = time.split(':').map(Number);
-  const content = {
-    title: 'Paw seni bekliyor 🐾',
-    body: `${habit.title} alışkanlığının zamanı geldi.`,
-    data: { habitId: habit.id },
-    sound: 'default',
-  };
-  const weekdays = habit.frequency === 'weekdays'
-    ? [2, 3, 4, 5, 6]
-    : habit.frequency === 'weekends'
-      ? [1, 7]
-      : null;
-  const triggers = weekdays
-    ? weekdays.map((weekday) => ({
-        type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-        weekday,
-        hour,
-        minute,
-        channelId: CHANNEL_ID,
-      }))
-    : [{
-        type: Notifications.SchedulableTriggerInputTypes.DAILY,
-        hour,
-        minute,
-        channelId: CHANNEL_ID,
-      }];
-  const notificationIds = await Promise.all(
-    triggers.map((trigger) => Notifications.scheduleNotificationAsync({ content, trigger })),
-  );
-  await AsyncStorage.setItem(storageKey(habit.id), JSON.stringify(notificationIds));
-  return true;
+  const used = await countStoredTriggers(habit.id);
+  return scheduleHabit(Notifications, habit, time, canRotate(habit, used, MAX_REMINDER_TRIGGERS));
 }
 
 export async function syncAllHabitReminders(habits) {
   if (!Array.isArray(habits)) return;
+  const Notifications = getNotifications();
+  if (!Notifications) return;
   const activeIds = new Set(habits.map((habit) => String(habit.id)));
 
   try {
@@ -149,13 +187,59 @@ export async function syncAllHabitReminders(habits) {
     // Ignore storage read errors when cleaning stale keys.
   }
 
+  // Reschedule from scratch so the whole set follows one plan (rotation vs fallback).
+  await Promise.all(habits.map((habit) => cancelHabitReminder(habit.id).catch(() => undefined)));
+  const plan = planAllReminders(habits, formatReminderTime);
+  if (plan.triggers.length === 0) return;
+  const permission = await Notifications.getPermissionsAsync().catch(() => null);
+  if (permission?.status !== 'granted') return;
+  const byHabit = new Map();
+  plan.triggers.forEach((item) => {
+    byHabit.set(item.habitId, [...(byHabit.get(item.habitId) ?? []), item]);
+  });
   await Promise.all(
-    habits.map((habit) => {
-      const time = formatReminderTime(habit.reminderTime);
-      if (habit.isActive === false || !time) {
-        return cancelHabitReminder(habit.id).catch(() => false);
+    Array.from(byHabit.entries()).map(async ([habitId, items]) => {
+      try {
+        const ids = await scheduleTriggers(Notifications, items);
+        await AsyncStorage.setItem(storageKey(habitId), JSON.stringify(ids));
+      } catch {
+        // One failing habit must not block the others.
       }
-      return syncHabitReminder(habit).catch(() => false);
     }),
   );
+}
+
+export async function getStreakReminderEnabled() {
+  const value = await AsyncStorage.getItem(STREAK_REMINDER_PREF_KEY).catch(() => null);
+  return value !== 'false';
+}
+
+export async function setStreakReminderEnabled(enabled) {
+  await AsyncStorage.setItem(STREAK_REMINDER_PREF_KEY, enabled ? 'true' : 'false').catch(() => undefined);
+}
+
+/** Cancels and (when due) reschedules the single 20:30 streak-risk notification. No-op in Expo Go. */
+export async function syncStreakRiskReminder(streak) {
+  const Notifications = getNotifications();
+  if (!Notifications) return false;
+  try {
+    await Notifications.cancelScheduledNotificationAsync(STREAK_RISK_ID).catch(() => undefined);
+    const enabled = await getStreakReminderEnabled();
+    const plan = planStreakRisk(streak, new Date(), enabled);
+    if (!plan) return false;
+    const permission = await Notifications.getPermissionsAsync();
+    if (permission.status !== 'granted') return false;
+    await Notifications.scheduleNotificationAsync({
+      identifier: STREAK_RISK_ID,
+      content: { title: plan.title, body: plan.body, sound: 'default' },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: plan.at,
+        channelId: CHANNEL_ID,
+      },
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }

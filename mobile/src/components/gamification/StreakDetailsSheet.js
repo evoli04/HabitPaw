@@ -39,7 +39,7 @@ function StreakDetailsSheet({ visible, streak, onClose, onBuyFreeze }) {
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={onClose}>
       <View style={styles.root}>
         <Pressable
           accessibilityRole="button"
@@ -133,8 +133,8 @@ function StreakDetailsSheet({ visible, streak, onClose, onBuyFreeze }) {
 
 const createStyles = (colors) =>
   StyleSheet.create({
-    root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-    backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.backdrop },
+    root: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, backgroundColor: colors.backdrop },
+    backdrop: { ...StyleSheet.absoluteFill },
     card: {
       width: '100%',
       maxWidth: 430,

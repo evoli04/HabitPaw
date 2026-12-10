@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -15,6 +16,9 @@ import CatCharacter from '../../components/cat/CatCharacter';
 import AppBackground from '../../components/common/AppBackground';
 import AppButton from '../../components/common/AppButton';
 import CoinIcon from '../../components/coins/CoinIcon';
+import AppInput from '../../components/common/AppInput';
+import FirstHabitPicker from '../../components/habits/FirstHabitPicker';
+import { FIRST_HABIT_MAX_LENGTH, PENDING_FIRST_HABIT_KEY } from '../../constants/habits';
 import { ROUTES } from '../../constants/routes';
 import { ONBOARDING_COMPLETED_KEY, useOnboarding } from '../../contexts/OnboardingContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
@@ -48,6 +52,7 @@ export default function OnboardingScreen({ navigation }) {
   const [reduceMotion, setReduceMotion] = useState(false);
   const [requestingPermission, setRequestingPermission] = useState(false);
   const [permissionMessage, setPermissionMessage] = useState('');
+  const [firstHabit, setFirstHabit] = useState('');
 
   useEffect(() => {
     let mounted = true;
@@ -67,15 +72,22 @@ export default function OnboardingScreen({ navigation }) {
     };
   }, []);
 
-  const finishOnboarding = async () => {
+  const finishOnboarding = async ({ saveFirstHabit = false } = {}) => {
     if (completingRef.current) return;
     completingRef.current = true;
+    const title = firstHabit.trim();
+    if (saveFirstHabit && title.length >= 1 && title.length <= FIRST_HABIT_MAX_LENGTH) {
+      await AsyncStorage.setItem(
+        PENDING_FIRST_HABIT_KEY,
+        JSON.stringify({ title, frequency: 'daily' }),
+      ).catch(() => undefined);
+    }
     await completeOnboarding();
     navigation.replace(ROUTES.WELCOME);
   };
 
   const goToPage = (nextPage) => {
-    const clamped = Math.max(0, Math.min(2, nextPage));
+    const clamped = Math.max(0, Math.min(3, nextPage));
     setPage(clamped);
     pagerRef.current?.scrollTo({ x: clamped * width, animated: !reduceMotion });
   };
@@ -114,7 +126,7 @@ export default function OnboardingScreen({ navigation }) {
   const handleMomentumEnd = (event) => {
     if (!width) return;
     const nextIndex = Math.round(event.nativeEvent.contentOffset.x / width);
-    if (nextIndex >= 0 && nextIndex <= 2) {
+    if (nextIndex >= 0 && nextIndex <= 3) {
       setPage(nextIndex);
     }
   };
@@ -126,7 +138,7 @@ export default function OnboardingScreen({ navigation }) {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Tanıtımı atla"
-            onPress={finishOnboarding}
+            onPress={() => finishOnboarding()}
             style={({ pressed }) => [styles.skipButton, pressed && { opacity: 0.7 }]}
           >
             <Text style={styles.skipText}>Atla</Text>
@@ -277,15 +289,42 @@ export default function OnboardingScreen({ navigation }) {
               ) : null}
             </View>
           </ScrollView>
+
+          {/* Sayfa 4: İlk alışkanlık */}
+          <ScrollView
+            style={[styles.page, { width }]}
+            contentContainerStyle={styles.pageContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.copy}>
+              <Text style={styles.title}>İlk alışkanlığını seç</Text>
+              <Text style={styles.description}>
+                Paw ile ilk adımı at. Bir öneri seç ya da kendi alışkanlığını yaz; hesabını oluşturunca otomatik eklenir.
+              </Text>
+            </View>
+            <FirstHabitPicker selected={firstHabit} onSelect={setFirstHabit} />
+            <View style={styles.permissionArea}>
+              <AppInput
+                label="Ya da kendin yaz"
+                placeholder="Örn. Sabah meditasyonu"
+                value={firstHabit}
+                onChangeText={setFirstHabit}
+                maxLength={FIRST_HABIT_MAX_LENGTH}
+                accessibilityLabel="İlk alışkanlık adı"
+                returnKeyType="done"
+              />
+            </View>
+          </ScrollView>
         </ScrollView>
 
         <View style={styles.footer}>
           <View
             accessibilityRole="adjustable"
-            accessibilityLabel={`Sayfa ${page + 1} / 3`}
+            accessibilityLabel={`Sayfa ${page + 1} / 4`}
             style={styles.dots}
           >
-            {[0, 1, 2].map((index) => (
+            {[0, 1, 2, 3].map((index) => (
               <Pressable
                 key={index}
                 accessibilityRole="button"
@@ -298,7 +337,7 @@ export default function OnboardingScreen({ navigation }) {
               </Pressable>
             ))}
           </View>
-          {page < 2 ? (
+          {page < 3 ? (
             <AppButton
               title="İleri"
               icon="arrow-forward-outline"
@@ -307,7 +346,7 @@ export default function OnboardingScreen({ navigation }) {
           ) : (
             <AppButton
               title="Başlayalım"
-              onPress={finishOnboarding}
+              onPress={() => finishOnboarding({ saveFirstHabit: true })}
             />
           )}
         </View>

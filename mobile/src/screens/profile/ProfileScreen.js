@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
@@ -17,6 +17,12 @@ import { useFeedback } from '../../contexts/FeedbackContext';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { useAuth } from '../../hooks/useAuth';
 import { useTabScrollPadding } from '../../hooks/useTabScrollPadding';
+import { useStreak } from '../../contexts/GamificationContext';
+import {
+  getStreakReminderEnabled,
+  setStreakReminderEnabled,
+  syncStreakRiskReminder,
+} from '../../services/notificationService';
 import { getProfile } from '../../services/profileService';
 import { getDisplayName } from '../../utils/displayName';
 import { createStyles } from './ProfileScreen.styles';
@@ -48,6 +54,16 @@ export default function ProfileScreen({ navigation }) {
   const { scrollBottomPadding } = useTabScrollPadding({ hasAiButton: false });
   const [loading, setLoading] = useState(false);
   const logoutRef = useRef(false);
+  const { streak } = useStreak();
+  const [streakReminder, setStreakReminder] = useState(true);
+  useEffect(() => {
+    getStreakReminderEnabled().then(setStreakReminder).catch(() => undefined);
+  }, []);
+  const toggleStreakReminder = async (value) => {
+    setStreakReminder(value);
+    await setStreakReminderEnabled(value);
+    syncStreakRiskReminder(streak).catch(() => undefined);
+  };
   const profileQuery = useQuery({ queryKey: ['profile'], queryFn: getProfile });
   const profile = profileQuery.data ?? user;
   const displayName = getDisplayName(user, profileQuery.data);
@@ -214,6 +230,23 @@ export default function ProfileScreen({ navigation }) {
                 accessibilityState={{ checked: hapticsEnabled }}
                 value={hapticsEnabled}
                 onValueChange={setHapticsEnabled}
+                trackColor={{ false: colors.disabled, true: colors.primary }}
+                thumbColor={colors.white}
+                ios_backgroundColor={colors.disabled}
+              />
+            </View>
+            <View style={styles.menuDivider} />
+            <View style={styles.switchRow}>
+              <View style={styles.switchCopy}>
+                <Text style={styles.switchLabel}>Seri hatırlatması</Text>
+                <Text style={styles.switchHint}>Akşam 20:30'da serin risk altındaysa Paw haber verir</Text>
+              </View>
+              <Switch
+                accessibilityRole="switch"
+                accessibilityLabel="Seri hatırlatması"
+                accessibilityState={{ checked: streakReminder }}
+                value={streakReminder}
+                onValueChange={toggleStreakReminder}
                 trackColor={{ false: colors.disabled, true: colors.primary }}
                 thumbColor={colors.white}
                 ios_backgroundColor={colors.disabled}
