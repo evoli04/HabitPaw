@@ -10,6 +10,7 @@ import { AppThrottlerGuard } from './common/guards/app-throttler.guard';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter';
 import { HealthController } from './common/health/health.controller';
 import { envValidationSchema } from './config/env.validation';
+import { GamificationModule } from './gamification/gamification.module';
 import { HabitsModule } from './habits/habits.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProgressModule } from './progress/progress.module';
@@ -45,6 +46,7 @@ import { ShopModule } from './shop/shop.module';
     ProgressModule,
     CoinsModule,
     ShopModule,
+    GamificationModule,
   ],
   controllers: [HealthController],
   providers: [

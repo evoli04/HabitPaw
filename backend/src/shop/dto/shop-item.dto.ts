@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { BadgeSummaryDto } from '../../gamification/dto/badge.dto';
 
 /**
  * A catalog entry merged with the caller's ownership state. Artwork is not
@@ -35,6 +36,38 @@ export class ShopItemDto {
       'Caller is currently wearing this. At most one item is equipped.',
   })
   equipped: boolean;
+
+  @ApiProperty({
+    example: false,
+    description:
+      'Stocked item used up on use (streak freeze). `owned`/`equipped` do not apply to it.',
+  })
+  consumable: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: null,
+    description: 'Units in hand for a consumable, null otherwise',
+  })
+  quantity: number | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    example: null,
+    description:
+      'Most units one account can hold for a consumable, null otherwise',
+  })
+  maxQuantity: number | null;
+}
+
+export class StreakFreezeStockDto {
+  @ApiProperty({ example: 1 })
+  held: number;
+
+  @ApiProperty({ example: 2 })
+  max: number;
 }
 
 export class ShopCatalogResponseDto {
@@ -46,4 +79,15 @@ export class ShopCatalogResponseDto {
 
   @ApiProperty({ type: [ShopItemDto] })
   items: ShopItemDto[];
+
+  @ApiProperty({ type: StreakFreezeStockDto })
+  streakFreezes: StreakFreezeStockDto;
+}
+
+export class ShopPurchaseResponseDto extends ShopCatalogResponseDto {
+  @ApiProperty({
+    type: [BadgeSummaryDto],
+    description: 'Badges earned by this purchase (e.g. `first_purchase`)',
+  })
+  newBadges: BadgeSummaryDto[];
 }

@@ -519,6 +519,8 @@ export class AuthService {
         email: true,
         name: true,
         coinBalance: true,
+        streakFreezes: true,
+        longestStreak: true,
         createdAt: true,
       },
     });
@@ -537,6 +539,8 @@ export class AuthService {
       coinTransactions,
       purchases,
       aiRecommendations,
+      badges,
+      streakFreezeUses,
     ] = await Promise.all([
       this.prisma.habit.findMany({
         where: { userId },
@@ -598,6 +602,16 @@ export class AuthService {
           createdAt: true,
         },
       }),
+      this.prisma.userBadge.findMany({
+        where: { userId },
+        orderBy: { earnedAt: 'asc' },
+        select: { id: true, badgeId: true, earnedAt: true, seenAt: true },
+      }),
+      this.prisma.streakFreezeUse.findMany({
+        where: { userId },
+        orderBy: { date: 'asc' },
+        select: { id: true, date: true, createdAt: true },
+      }),
     ]);
 
     return {
@@ -607,6 +621,8 @@ export class AuthService {
         email: profile.email,
         name: profile.name,
         coinBalance: profile.coinBalance,
+        streakFreezes: profile.streakFreezes,
+        longestStreak: profile.longestStreak,
         createdAt: profile.createdAt.toISOString(),
       },
       habits: habits.map((habit) => ({
@@ -652,6 +668,17 @@ export class AuthService {
         model: rec.model,
         acceptedAt: rec.acceptedAt ? rec.acceptedAt.toISOString() : null,
         createdAt: rec.createdAt.toISOString(),
+      })),
+      badges: badges.map((badge) => ({
+        id: badge.id,
+        badgeId: badge.badgeId,
+        earnedAt: badge.earnedAt.toISOString(),
+        seenAt: badge.seenAt ? badge.seenAt.toISOString() : null,
+      })),
+      streakFreezeUses: streakFreezeUses.map((use) => ({
+        id: use.id,
+        date: use.date.toISOString().slice(0, 10),
+        createdAt: use.createdAt.toISOString(),
       })),
     };
   }

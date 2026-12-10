@@ -2,6 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { HabitFrequency } from '@prisma/client';
 import { CoinsService } from '../coins/coins.service';
+import { GamificationService } from '../gamification/gamification.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { addDays, toUtcDateOnly } from './habit-schedule';
 import { HabitsService } from './habits.service';
@@ -70,6 +71,7 @@ describe('HabitsService.getStreak', () => {
         HabitsService,
         { provide: PrismaService, useValue: { habit: { findFirst } } },
         { provide: CoinsService, useValue: {} },
+        { provide: GamificationService, useValue: {} },
       ],
     }).compile();
     service = moduleRef.get(HabitsService);
@@ -325,6 +327,7 @@ describe('HabitsService.update', () => {
         HabitsService,
         { provide: PrismaService, useValue: { habit: { update } } },
         { provide: CoinsService, useValue: {} },
+        { provide: GamificationService, useValue: {} },
       ],
     }).compile();
     service = moduleRef.get(HabitsService);
@@ -366,5 +369,136 @@ describe('HabitsService.update', () => {
         isActive: undefined,
       },
     });
+  });
+});
+
+describe('HabitsService.complete / create', () => {
+  let service: HabitsService;
+  const tx = { $queryRaw: jest.fn(), habit: { create: jest.fn() } };
+  const prisma = {
+    $transaction: jest.fn((callback: (client: typeof tx) => Promise<unknown>) =>
+      callback(tx),
+    ),
+  };
+  const gamification = {
+    prepareCompletion: jest.fn(),
+    afterCompletion: jest.fn(),
+    ensureBackfilled: jest.fn(),
+    awardBadges: jest.fn(),
+  };
+
+  const lockedProfile = { streakFreezes: 0, longestStreak: 0, coinBalance: 0 };
+  const completionRow = {
+    id: 'c-1',
+    habitId: HABIT_ID,
+    userId: USER_ID,
+    completionDate: TODAY,
+    createdAt: NOW,
+  };
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    gamification.prepareCompletion.mockResolvedValue(lockedProfile);
+
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        HabitsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: CoinsService, useValue: {} },
+        { provide: GamificationService, useValue: gamification },
+      ],
+    }).compile();
+    service = moduleRef.get(HabitsService);
+
+    jest.useFakeTimers({ now: NOW });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('runs gamification for a newly inserted completion and keeps the row fields', async () => {
+    const summary = { streak: { current: 1 } };
+    tx.$queryRaw.mockResolvedValue([{ ...completionRow, inserted: true }]);
+    gamification.afterCompletion.mockResolvedValue(summary);
+
+    const result = await service.complete(USER_ID, HABIT_ID, 'UTC');
+
+    expect(result).toEqual({
+      ...completionRow,
+      alreadyCompleted: false,
+      gamification: summary,
+    });
+    expect(result).not.toHaveProperty('inserted');
+    expect(gamification.afterCompletion).toHaveBeenCalledWith(
+      tx,
+      USER_ID,
+      'UTC',
+      lockedProfile,
+    );
+    // lock + backfill must precede the insert
+    expect(
+      gamification.prepareCompletion.mock.invocationCallOrder[0],
+    ).toBeLessThan(tx.$queryRaw.mock.invocationCallOrder[0]);
+  });
+
+  it('is a side-effect-free no-op for a repeated completion', async () => {
+    tx.$queryRaw.mockResolvedValue([{ ...completionRow, inserted: false }]);
+
+    const result = await service.complete(USER_ID, HABIT_ID, 'UTC');
+
+    expect(result).toEqual({
+      ...completionRow,
+      alreadyCompleted: true,
+      gamification: null,
+    });
+    expect(gamification.afterCompletion).not.toHaveBeenCalled();
+  });
+
+  it('throws 404 (and rolls back) when the habit is not the caller’s', async () => {
+    tx.$queryRaw.mockResolvedValue([]);
+
+    await expect(
+      service.complete(USER_ID, HABIT_ID, 'UTC'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(gamification.afterCompletion).not.toHaveBeenCalled();
+  });
+
+  it('create backfills first, then adds the habit and returns newBadges', async () => {
+    const badge = { id: 'first_habit', name: 'İlk Adım' };
+    tx.habit.create.mockResolvedValue({ id: HABIT_ID, title: 'Walk' });
+    gamification.awardBadges.mockResolvedValue([badge]);
+
+    const result = await service.create(
+      USER_ID,
+      { title: 'Walk', frequency: HabitFrequency.daily },
+      'UTC',
+    );
+
+    expect(result).toEqual({ id: HABIT_ID, title: 'Walk', newBadges: [badge] });
+    expect(gamification.awardBadges).toHaveBeenCalledWith(tx, USER_ID, [
+      'first_habit',
+    ]);
+    expect(
+      gamification.ensureBackfilled.mock.invocationCallOrder[0],
+    ).toBeLessThan(tx.habit.create.mock.invocationCallOrder[0]);
+  });
+
+  it('createMany keeps returning the plain array of rows', async () => {
+    tx.habit.create
+      .mockResolvedValueOnce({ id: 'a' })
+      .mockResolvedValueOnce({ id: 'b' });
+    gamification.awardBadges.mockResolvedValue([]);
+
+    const result = await service.createMany(
+      USER_ID,
+      [{ title: 'A' }, { title: 'B' }],
+      tx as never,
+    );
+
+    expect(result).toEqual([{ id: 'a' }, { id: 'b' }]);
+    expect(gamification.awardBadges).toHaveBeenCalledWith(tx, USER_ID, [
+      'first_habit',
+    ]);
   });
 });

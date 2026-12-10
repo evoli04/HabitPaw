@@ -59,6 +59,13 @@ export class WalletDto {
   habitReward: number;
 
   @ApiProperty({
+    example: 20,
+    description:
+      'Bonus coins for finishing every habit due in a day (paid once per day, automatically).',
+  })
+  perfectDayBonus: number;
+
+  @ApiProperty({
     type: [CoinTransactionDto],
     description: 'Most recent ledger rows, newest first',
   })

@@ -62,6 +62,8 @@ describe('AuthService', () => {
     coinTransaction: { findMany: jest.fn() },
     userShopItem: { findMany: jest.fn() },
     aiRecommendation: { findMany: jest.fn() },
+    userBadge: { findMany: jest.fn() },
+    streakFreezeUse: { findMany: jest.fn() },
     $transaction: jest.fn(),
   };
 
@@ -575,6 +577,8 @@ describe('AuthService', () => {
         email: 'ada@example.com',
         name: 'Ada',
         coinBalance: 30,
+        streakFreezes: 1,
+        longestStreak: 7,
         createdAt: CREATED_AT,
       });
       prismaMock.habit.findMany.mockResolvedValue([
@@ -599,8 +603,38 @@ describe('AuthService', () => {
       prismaMock.coinTransaction.findMany.mockResolvedValue([]);
       prismaMock.userShopItem.findMany.mockResolvedValue([]);
       prismaMock.aiRecommendation.findMany.mockResolvedValue([]);
+      prismaMock.userBadge.findMany.mockResolvedValue([
+        {
+          id: 'b-1',
+          badgeId: 'streak_7',
+          earnedAt: CREATED_AT,
+          seenAt: null,
+        },
+      ]);
+      prismaMock.streakFreezeUse.findMany.mockResolvedValue([
+        {
+          id: 'f-1',
+          date: new Date('2026-12-03T00:00:00.000Z'),
+          createdAt: CREATED_AT,
+        },
+      ]);
 
       const exported = await service.exportData(USER_ID);
+      expect(exported.profile).toMatchObject({
+        streakFreezes: 1,
+        longestStreak: 7,
+      });
+      expect(exported.badges).toEqual([
+        {
+          id: 'b-1',
+          badgeId: 'streak_7',
+          earnedAt: CREATED_AT.toISOString(),
+          seenAt: null,
+        },
+      ]);
+      expect(exported.streakFreezeUses).toEqual([
+        { id: 'f-1', date: '2026-12-03', createdAt: CREATED_AT.toISOString() },
+      ]);
       expect(exported.profile.createdAt).toBe(CREATED_AT.toISOString());
       expect(exported.habits[0].reminderTime).toBe('08:30');
       expect(exported.completions[0].completionDate).toBe('2026-12-01');

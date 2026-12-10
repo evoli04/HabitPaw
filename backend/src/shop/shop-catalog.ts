@@ -1,3 +1,9 @@
+import {
+  STREAK_FREEZE_ITEM_ID,
+  STREAK_FREEZE_MAX,
+  STREAK_FREEZE_PRICE,
+} from '../gamification/gamification.constants';
+
 export interface ShopCatalogItem {
   id: string;
   name: string;
@@ -5,6 +11,13 @@ export interface ShopCatalogItem {
   price: number;
   /** Purely a UI badge ("EN ÖZEL"); it does not gate the purchase. */
   premium: boolean;
+  /**
+   * Stocked item that is used up (streak freeze) instead of owned once. It has
+   * no `UserShopItem` row; the stock lives on the profile.
+   */
+  consumable?: boolean;
+  /** Most units one account can hold, for consumables. */
+  maxQuantity?: number;
 }
 
 /**
@@ -44,6 +57,15 @@ export const SHOP_CATALOG: ShopCatalogItem[] = [
     description: 'Mağazanın en değerli ve en özel aksesuarı.',
     price: 300,
     premium: true,
+  },
+  {
+    id: STREAK_FREEZE_ITEM_ID,
+    name: 'Seri dondurma',
+    description: 'Bir günü kaçırırsan serini otomatik korur.',
+    price: STREAK_FREEZE_PRICE,
+    premium: false,
+    consumable: true,
+    maxQuantity: STREAK_FREEZE_MAX,
   },
 ];
 

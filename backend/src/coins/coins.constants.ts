@@ -7,5 +7,8 @@
  */
 export const HABIT_REWARD = 30;
 
+/** Bonus for finishing every habit due in a day — paid at most once per day. */
+export const PERFECT_DAY_BONUS = 20;
+
 /** How many ledger rows `GET /coins` returns. */
 export const RECENT_TRANSACTION_LIMIT = 20;

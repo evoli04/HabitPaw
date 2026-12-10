@@ -16,6 +16,7 @@ enum HabitFrequency {
 enum CoinTransactionType {
   habit_reward
   purchase
+  perfect_day_bonus
 }
 
 enum RefreshTokenRevokeReason {
@@ -34,6 +35,12 @@ model Profile {
   coinBalance  Int      @default(0) @map("coin_balance")
   createdAt    DateTime @default(now()) @map("created_at")
 
+  /// Streak freezes in hand, 0..2 (CHECK constraint `profiles_streak_freezes_range`, added by hand in the migration).
+  streakFreezes            Int       @default(0) @map("streak_freezes")
+  /// Only-ever-increasing cache of the longest streak; the current streak is derived from completions.
+  longestStreak            Int       @default(0) @map("longest_streak")
+  gamificationBackfilledAt DateTime? @map("gamification_backfilled_at") @db.Timestamptz
+
   habits            Habit[]
   habitCompletions  HabitCompletion[]
   cats              Cat[]
@@ -42,6 +49,8 @@ model Profile {
   shopItems          UserShopItem[]
   refreshTokens      RefreshToken[]
   passwordResetCodes PasswordResetCode[]
+  badges             UserBadge[]
+  streakFreezeUses   StreakFreezeUse[]
 
   @@map("profiles")
 }
@@ -140,6 +149,10 @@ model CoinTransaction {
   /// Set on `purchase` rows only — the catalog id from `shop-catalog.ts`.
   shopItemId String? @map("shop_item_id") @db.VarChar(50)
 
+  /// Idempotency key for habit-independent rewards, e.g.
+  /// "perfect_day:<userId>:2026-12-10". Habit rewards leave it NULL.
+  idempotencyKey String? @unique @map("idempotency_key") @db.VarChar(100)
+
   createdAt DateTime @default(now()) @map("created_at")
 
   user  Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -187,4 +200,33 @@ model AiRecommendation {
 
   @@index([userId, createdAt])
   @@map("ai_recommendations")
+}
+
+/// Earned badges. The catalog lives in code (`src/gamification/badge-catalog.ts`).
+model UserBadge {
+  id       String    @id @default(uuid()) @db.Uuid
+  userId   String    @map("user_id") @db.Uuid
+  badgeId  String    @map("badge_id") @db.VarChar(50)
+  earnedAt DateTime  @default(now()) @map("earned_at") @db.Timestamptz
+  /// Shown to the user yet (toast / celebration). Backfilled rows are written silently with now().
+  seenAt   DateTime? @map("seen_at") @db.Timestamptz
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, badgeId])
+  @@index([userId, seenAt])
+  @@map("user_badges")
+}
+
+/// A missed local day that a streak freeze covered. Written only at completion time.
+model StreakFreezeUse {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  date      DateTime @db.Date
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@map("streak_freeze_uses")
 }

@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -18,6 +19,7 @@ import {
 import { HabitsService } from './habits.service';
 import { ClaimRewardResponseDto } from '../coins/dto/claim-reward.dto';
 import { CreateHabitDto } from './dto/create-habit.dto';
+import { HabitCompletionResponseDto } from '../gamification/dto/complete-result.dto';
 import { HabitStreakResponseDto } from './dto/habit-streak.dto';
 import { UpdateHabitDto } from './dto/update-habit.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
@@ -36,8 +38,17 @@ export class HabitsController {
   }
 
   @Post()
-  create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateHabitDto) {
-    return this.habitsService.create(user.id, dto);
+  @ApiOperation({
+    summary: 'Create a habit',
+    description:
+      'Returns the habit plus `newBadges` (badges earned by this call, e.g. `first_habit`).',
+  })
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateHabitDto,
+    @UserTimezone() timeZone: string,
+  ) {
+    return this.habitsService.create(user.id, dto, timeZone);
   }
 
   @Get('today')
@@ -93,11 +104,19 @@ export class HabitsController {
   }
 
   @Post(':id/complete')
+  @ApiOperation({
+    summary: 'Mark the habit done for today',
+    description:
+      'Idempotent. Returns the completion row plus `alreadyCompleted` and `gamification` ' +
+      '(streak, freezes spent, perfect-day bonus, new badges, balance). A repeat call returns ' +
+      '`alreadyCompleted: true, gamification: null` and changes nothing.',
+  })
+  @ApiCreatedResponse({ type: HabitCompletionResponseDto })
   complete(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @UserTimezone() timeZone: string,
-  ) {
+  ): Promise<HabitCompletionResponseDto> {
     return this.habitsService.complete(user.id, id, timeZone);
   }
 

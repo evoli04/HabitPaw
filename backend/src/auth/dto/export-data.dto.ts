@@ -13,6 +13,12 @@ export class ExportProfileDto {
   @ApiProperty()
   coinBalance: number;
 
+  @ApiProperty({ description: 'Streak freezes in hand' })
+  streakFreezes: number;
+
+  @ApiProperty({ description: 'Longest streak ever reached' })
+  longestStreak: number;
+
   @ApiProperty()
   createdAt: string;
 }
@@ -71,6 +77,21 @@ export class ExportDataResponseDto {
     suggestions: unknown;
     model: string;
     acceptedAt: string | null;
+    createdAt: string;
+  }>;
+
+  @ApiProperty({ type: [Object] })
+  badges: Array<{
+    id: string;
+    badgeId: string;
+    earnedAt: string;
+    seenAt: string | null;
+  }>;
+
+  @ApiProperty({ type: [Object] })
+  streakFreezeUses: Array<{
+    id: string;
+    date: string;
     createdAt: string;
   }>;
 }

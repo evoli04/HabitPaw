@@ -3,10 +3,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { HabitCompletion, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CoinsService } from '../coins/coins.service';
 import { ClaimRewardResponseDto } from '../coins/dto/claim-reward.dto';
+import { GAMIFICATION_TX_OPTIONS } from '../gamification/gamification.constants';
+import { GamificationService } from '../gamification/gamification.service';
+import { BadgeSummaryDto } from '../gamification/dto/badge.dto';
+import { HabitCompletionResponseDto } from '../gamification/dto/complete-result.dto';
 import { CreateHabitDto } from './dto/create-habit.dto';
 import { UpdateHabitDto } from './dto/update-habit.dto';
 import { HabitStreakResponseDto } from './dto/habit-streak.dto';
@@ -35,51 +39,69 @@ export class HabitsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly coins: CoinsService,
+    private readonly gamification: GamificationService,
   ) {}
 
-  create(userId: string, dto: CreateHabitDto) {
-    return this.prisma.habit.create({
-      data: {
+  /**
+   * Creates a habit. The response is the habit row plus `newBadges` (e.g.
+   * `first_habit`); the old accounts' backfill runs first so they stay silent.
+   */
+  create(userId: string, dto: CreateHabitDto, timeZone = 'UTC') {
+    return this.prisma.$transaction(async (tx) => {
+      await this.gamification.ensureBackfilled(tx, userId, timeZone);
+      const habit = await tx.habit.create({
+        data: {
+          userId,
+          title: dto.title,
+          description: dto.description,
+          frequency: dto.frequency,
+          reminderTime: toTimeDate(dto.reminderTime),
+        },
+      });
+      const newBadges: BadgeSummaryDto[] = await this.gamification.awardBadges(
+        tx,
         userId,
-        title: dto.title,
-        description: dto.description,
-        frequency: dto.frequency,
-        reminderTime: toTimeDate(dto.reminderTime),
-      },
-    });
+        ['first_habit'],
+      );
+      return { ...habit, newBadges };
+    }, GAMIFICATION_TX_OPTIONS);
   }
 
   /**
-   * Creates several habits in a single database round trip.
-   *
-   * Prisma's array-form `$transaction` sends the statements as one batch. A
-   * `for` loop of awaited `create` calls pays a full round trip each — ~260 ms
-   * against the Frankfurt pooler, so three suggestions cost nearly a second.
-   * `createMany` would batch too, but it does not return the created rows and
-   * callers need them.
+   * Creates several habits and awards `first_habit`, in one transaction
+   * (the caller's, or a new one). The rows are returned, which Prisma's own
+   * `createMany` cannot do.
    */
-  createMany(
+  async createMany(
     userId: string,
     dtos: CreateHabitDto[],
     tx?: Prisma.TransactionClient,
   ) {
-    const buildCreates = (client: Prisma.TransactionClient | PrismaService) =>
-      dtos.map((dto) =>
-        client.habit.create({
-          data: {
-            userId,
-            title: dto.title,
-            description: dto.description,
-            frequency: dto.frequency,
-            reminderTime: toTimeDate(dto.reminderTime),
-          },
-        }),
+    const run = async (client: Prisma.TransactionClient) => {
+      // Backfill before the habits exist so `first_habit` is still "new" for a
+      // fresh account and silent for an old one.
+      await this.gamification.ensureBackfilled(client, userId);
+      const created = await Promise.all(
+        dtos.map((dto) =>
+          client.habit.create({
+            data: {
+              userId,
+              title: dto.title,
+              description: dto.description,
+              frequency: dto.frequency,
+              reminderTime: toTimeDate(dto.reminderTime),
+            },
+          }),
+        ),
       );
+      // The AI-accept response stays a plain array; a new badge is picked up
+      // by the client through `GET /gamification/badges` (`seen: false`).
+      await this.gamification.awardBadges(client, userId, ['first_habit']);
+      return created;
+    };
 
-    if (tx) {
-      return Promise.all(buildCreates(tx));
-    }
-    return this.prisma.$transaction(buildCreates(this.prisma));
+    if (tx) return run(tx);
+    return this.prisma.$transaction(run, GAMIFICATION_TX_OPTIONS);
   }
 
   findAll(userId: string) {
@@ -136,47 +158,78 @@ export class HabitsService {
 
   /**
    * Marks the habit done for today. Idempotent: a second call returns the
-   * existing completion.
+   * existing completion with `alreadyCompleted: true` and no side effects.
    *
-   * One statement, one round trip. The previous `findOneOrThrow` + `upsert`
-   * cost six — Prisma runs an `upsert` with an empty `update` as
-   * BEGIN / SELECT / INSERT / SELECT / COMMIT.
+   * One transaction. The profile row is locked first (and an old account is
+   * backfilled), then one statement does the insert:
    *
    * - `owned` carries the ownership check: for someone else's habit (or an
    *   unknown id) it is empty, nothing is inserted and the result is a 404.
-   * - `inserted` is empty when today's row already exists (ON CONFLICT).
-   *   All CTEs see the same snapshot, so the final `UNION ALL` branch finds
-   *   that pre-existing row but can never see the one inserted here — exactly
-   *   one row comes back either way.
+   * - `ins` is empty when today's row already exists (ON CONFLICT). All CTEs
+   *   see the same snapshot, so the final `UNION ALL` branch finds that
+   *   pre-existing row but can never see the one inserted here — exactly one
+   *   row comes back either way, flagged with `inserted`.
+   *
+   * Only when `inserted` is true do streak, freezes, perfect-day bonus and
+   * badges run (`GamificationService.afterCompletion`), inside the same
+   * transaction.
    */
   async complete(
     userId: string,
     id: string,
     timeZone = 'UTC',
-  ): Promise<HabitCompletion> {
+  ): Promise<HabitCompletionResponseDto> {
     const completionDate = todayDateOnly(timeZone);
-    const rows = await this.prisma.$queryRaw<HabitCompletion[]>`
-      with owned as (
-        select id from habits where id = ${id}::uuid and user_id = ${userId}::uuid
-      ),
-      inserted as (
-        insert into habit_completions (id, habit_id, user_id, completion_date)
-        select gen_random_uuid(), owned.id, ${userId}::uuid, ${completionDate}::date
-          from owned
-        on conflict (habit_id, completion_date) do nothing
-        returning id, habit_id, user_id, completion_date, created_at
-      )
-      select id, habit_id as "habitId", user_id as "userId",
-             completion_date as "completionDate", created_at as "createdAt"
-        from inserted
-      union all
-      select hc.id, hc.habit_id, hc.user_id, hc.completion_date, hc.created_at
-        from habit_completions hc
-        join owned on owned.id = hc.habit_id
-       where hc.completion_date = ${completionDate}::date
-    `;
-    if (rows.length === 0) throw new NotFoundException('Habit not found');
-    return rows[0];
+
+    return this.prisma.$transaction(async (tx) => {
+      const profile = await this.gamification.prepareCompletion(
+        tx,
+        userId,
+        timeZone,
+      );
+
+      const rows = await tx.$queryRaw<
+        (Omit<
+          HabitCompletionResponseDto,
+          'alreadyCompleted' | 'gamification'
+        > & { inserted: boolean })[]
+      >`
+        with owned as (
+          select id from habits where id = ${id}::uuid and user_id = ${userId}::uuid
+        ),
+        ins as (
+          insert into habit_completions (id, habit_id, user_id, completion_date)
+          select gen_random_uuid(), owned.id, ${userId}::uuid, ${completionDate}::date
+            from owned
+          on conflict (habit_id, completion_date) do nothing
+          returning id, habit_id, user_id, completion_date, created_at
+        )
+        select id, habit_id as "habitId", user_id as "userId",
+               completion_date as "completionDate", created_at as "createdAt",
+               true as inserted
+          from ins
+        union all
+        select hc.id, hc.habit_id, hc.user_id, hc.completion_date, hc.created_at,
+               false
+          from habit_completions hc
+          join owned on owned.id = hc.habit_id
+         where hc.completion_date = ${completionDate}::date
+      `;
+      if (rows.length === 0) throw new NotFoundException('Habit not found');
+
+      const { inserted, ...completion } = rows[0];
+      if (!inserted) {
+        return { ...completion, alreadyCompleted: true, gamification: null };
+      }
+
+      const gamification = await this.gamification.afterCompletion(
+        tx,
+        userId,
+        timeZone,
+        profile,
+      );
+      return { ...completion, alreadyCompleted: false, gamification };
+    }, GAMIFICATION_TX_OPTIONS);
   }
 
   /**

@@ -15,8 +15,12 @@ import {
 } from '@nestjs/swagger';
 import { ShopService } from './shop.service';
 import { EquipItemDto } from './dto/equip.dto';
-import { ShopCatalogResponseDto } from './dto/shop-item.dto';
+import {
+  ShopCatalogResponseDto,
+  ShopPurchaseResponseDto,
+} from './dto/shop-item.dto';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { UserTimezone } from '../common/decorators/timezone.decorator';
 import type { AuthenticatedUser } from '../common/interfaces/authenticated-user.interface';
 
 @ApiTags('shop')
@@ -27,9 +31,11 @@ export class ShopController {
 
   @Get('items')
   @ApiOperation({
-    summary: 'Accessory catalog with the caller’s ownership state and balance',
+    summary: 'Shop catalog with the caller’s ownership state and balance',
     description:
-      'Artwork is not returned — the client keeps the images and matches them by `id`.',
+      'Artwork is not returned — the client keeps the images and matches them by `id`. ' +
+      'Consumables (`streak_freeze`) have `consumable: true`, `quantity`/`maxQuantity` and never `owned`; ' +
+      '`streakFreezes` repeats the stock at top level.',
   })
   @ApiOkResponse({ type: ShopCatalogResponseDto })
   listItems(
@@ -41,17 +47,19 @@ export class ShopController {
   @Post('items/:id/purchase')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Buy an accessory',
+    summary: 'Buy an accessory or a streak freeze',
     description:
-      'Returns the refreshed catalog so the shop screen can re-render without a second call. ' +
-      '400 when the balance is short, 409 when the item is already owned.',
+      'Returns the refreshed catalog plus `newBadges` so the shop screen can re-render without a ' +
+      'second call. 400 when the balance is short, 409 when the accessory is already owned, ' +
+      '409 `FREEZE_LIMIT_REACHED` when two streak freezes are already in hand.',
   })
-  @ApiOkResponse({ type: ShopCatalogResponseDto })
+  @ApiOkResponse({ type: ShopPurchaseResponseDto })
   purchase(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
-  ): Promise<ShopCatalogResponseDto> {
-    return this.shopService.purchase(user.id, id);
+    @UserTimezone() timeZone: string,
+  ): Promise<ShopPurchaseResponseDto> {
+    return this.shopService.purchase(user.id, id, timeZone);
   }
 
   @Put('equipped')

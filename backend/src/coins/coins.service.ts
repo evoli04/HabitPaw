@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { CoinTransactionType, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { toIsoDate, toLocalDateOnly } from '../habits/habit-schedule';
-import { HABIT_REWARD, RECENT_TRANSACTION_LIMIT } from './coins.constants';
+import {
+  HABIT_REWARD,
+  PERFECT_DAY_BONUS,
+  RECENT_TRANSACTION_LIMIT,
+} from './coins.constants';
 import { ClaimRewardResponseDto } from './dto/claim-reward.dto';
 import { WalletDto } from './dto/wallet.dto';
 
@@ -48,6 +52,7 @@ export class CoinsService {
     return {
       balance: profile?.coinBalance ?? 0,
       habitReward: HABIT_REWARD,
+      perfectDayBonus: PERFECT_DAY_BONUS,
       recentTransactions: (profile?.coinTransactions ?? []).map(
         (transaction) => ({
           ...transaction,
@@ -146,6 +151,39 @@ export class CoinsService {
     });
 
     return rows[0].coin_balance;
+  }
+
+  /**
+   * Pays the perfect-day bonus inside the caller's transaction. Returns whether
+   * it was paid now (`false` = this day's bonus already exists).
+   *
+   * Idempotency is `ON CONFLICT (idempotency_key) DO NOTHING` rather than a
+   * caught P2002: a unique violation would abort the surrounding Postgres
+   * transaction and take the completion with it.
+   */
+  async awardPerfectDayBonus(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    day: Date,
+  ): Promise<boolean> {
+    const key = `perfect_day:${userId}:${toIsoDate(day)}`;
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      insert into coin_transactions
+        (id, user_id, amount, type, reward_date, idempotency_key)
+      values
+        (gen_random_uuid(), ${userId}::uuid, ${PERFECT_DAY_BONUS},
+         'perfect_day_bonus'::"CoinTransactionType", ${day}::date, ${key})
+      on conflict (idempotency_key) do nothing
+      returning id
+    `;
+    if (rows.length === 0) return false;
+
+    await tx.profile.update({
+      where: { id: userId },
+      data: { coinBalance: { increment: PERFECT_DAY_BONUS } },
+      select: { id: true },
+    });
+    return true;
   }
 
   async getBalance(userId: string): Promise<number> {
