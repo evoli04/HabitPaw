@@ -46,7 +46,7 @@ export default function LoginScreen({ navigation, route }) {
     if (route?.params?.email) {
       setValue('email', route.params.email);
     }
-  }, [route?.params?.email, route?.params?.resetSuccess, setValue]);
+  }, [route?.params?.email, route?.params?.resetSuccess, route?.params?.resetAt, setValue]);
 
   const submit = async (values) => {
     if (submittingRef.current) return;

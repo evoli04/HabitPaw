@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { CommonActions } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -71,10 +72,26 @@ export default function ResetPasswordScreen({ navigation, route }) {
     setServiceUnavailable(false);
     try {
       await resetPassword({ email, code, newPassword });
-      navigation.navigate(ROUTES.LOGIN, {
+      const loginParams = {
         resetSuccess: true,
+        resetAt: Date.now(),
         email: email.trim().toLowerCase(),
-      });
+      };
+      const hasLoginInStack = navigation
+        .getState()
+        .routes.some((r) => r.name === ROUTES.LOGIN);
+      if (hasLoginInStack) {
+        // RN7: navigate() yeni kopya açar; popTo yığındaki Giriş'e geri döner.
+        navigation.popTo(ROUTES.LOGIN, loginParams);
+      } else {
+        // Giriş yığında yok: Forgot/Reset ekranlarını geride bırakma.
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 1,
+            routes: [{ name: ROUTES.WELCOME }, { name: ROUTES.LOGIN, params: loginParams }],
+          }),
+        );
+      }
     } catch (error) {
       if (error?.code === 'PASSWORD_RESET_UNAVAILABLE') {
         setServiceUnavailable(true);
