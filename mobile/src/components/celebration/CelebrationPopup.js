@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   Extrapolation,
@@ -16,6 +16,7 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import { useMotionReduced } from '../../hooks/useMotionReduced';
 import { usePressScale } from '../../hooks/usePressScale';
 import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
+import CatCharacter from '../cat/CatCharacter';
 import CoinIcon from '../coins/CoinIcon';
 import { createStyles } from './CelebrationPopup.styles';
 
@@ -313,11 +314,7 @@ function CelebrationPopup({
       <Animated.View style={[styles.backdrop, backdropAnimatedStyle]}>
         <Animated.View style={[styles.card, cardAnimatedStyle]}>
           <Animated.View style={catAnimatedStyle}>
-            <Image
-              source={require('../../../assets/cats/celebratingcat.png')}
-              resizeMode="contain"
-              style={styles.cat}
-            />
+            <CatCharacter mood="excited" sizeDp={245} />
           </Animated.View>
           <View style={styles.copy}>
             <Text style={styles.title}>{titleText}</Text>

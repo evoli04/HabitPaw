@@ -1,147 +1,190 @@
-import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Image, Text, useWindowDimensions, View } from 'react-native';
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Appearance, Image, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+import { catManifest } from '../../assets/catManifest';
+import { ThemeContext } from '../../contexts/ThemeContext';
 import { useOptionalShop } from '../../contexts/ShopContext';
-import { useAppTheme } from '../../hooks/useAppTheme';
+import { useAppActive } from '../../hooks/useAppActive';
+import { useMotionReduced } from '../../hooks/useMotionReduced';
+import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
+import { darkColors, lightColors } from '../../theme/colors';
+import { isPosterOnly, resolveCatSize, resolveCatState } from '../../utils/catState';
+import CatSprite from './CatSprite';
 import { createStyles } from './CatCharacter.styles';
 
-const moodImages = {
-  neutral: require('../../../assets/cats/cat.png'),
-  sad: require('../../../assets/cats/sadcat.png'),
-  sleepy: require('../../../assets/cats/sleepingcat.png'),
-  happy: require('../../../assets/cats/happycat.png'),
-  excited: require('../../../assets/cats/celebratingcat.png'),
-};
+const FADE_MS = 150;
+const GLOW_COLOR = '#8F86F0';
+const GLOW_OPACITY = 0.4;
+const GLOW_MIN_DP = 64;
+// A cheer that never reports its end (paused screen, odd failure) is cut off after its length plus this.
+const CHEER_GRACE_MS = 3000;
 
-function CatCharacter({ mood = 'neutral', size = 'large', animated = true, prominent = false }) {
-  const { colors } = useAppTheme();
+/** Fades its child in over FADE_MS once `ready`; layers that do not fade are simply visible. */
+function FadeInLayer({ fade, ready, seq, onDone, children }) {
+  const opacity = useSharedValue(fade ? 0 : 1);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  useEffect(() => {
+    if (!fade || !ready) return;
+    opacity.value = withTiming(1, { duration: FADE_MS }, (finished) => {
+      if (finished) scheduleOnRN(onDone, seq);
+    });
+  }, [fade, ready, opacity, onDone, seq]);
+
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
+ * The HabitPaw cat (3D pre-rendered sprite, see art/cat3d).
+ * - `mood`: neutral | sad | sleepy | happy | excited | peek (legacy names such as sleeping / celebrating still map).
+ * - `size`: 'small' (88 dp) | 'large' (responsive), `prominent` for the Home hero, `sizeDp` for an exact size.
+ * - `animated={false}`, reduced motion, or a cat of 120 dp or less: still poster only, no sheet is loaded.
+ * - `reactionKey`: every increase plays the one-shot `cheer`, then the mood loop resumes.
+ * - `accessory`: shop item id; defaults to the equipped item. A 3D accessory layer is drawn only when the manifest
+ *   has one for the current state, otherwise nothing is drawn.
+ * Works without ThemeProvider / ShopProvider / navigation (ErrorBoundary renders it from outside the providers).
+ */
+function CatCharacter({
+  mood = 'neutral',
+  size = 'large',
+  animated = true,
+  prominent = false,
+  reactionKey = 0,
+  accessory,
+  sizeDp,
+  style,
+  accessibilityLabel,
+}) {
+  const theme = useContext(ThemeContext);
+  const isDark = theme ? theme.isDark : Appearance.getColorScheme() === 'dark';
+  const colors = theme?.colors ?? (isDark ? darkColors : lightColors);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const isFocused = useSafeIsFocused();
-  const equippedItem = useOptionalShop()?.equippedItem ?? null;
-  const [reduceMotion, setReduceMotion] = useState(false);
-  const isSmall = size === 'small';
+  const appActive = useAppActive();
+  const { reduced } = useMotionReduced();
+  const shopItemId = useOptionalShop()?.equippedItem?.id ?? null;
+  const accessoryId = accessory === undefined ? shopItemId : accessory;
   const { width, height } = useWindowDimensions();
-  const responsiveSize = prominent
-    ? Math.min(width * 0.92, height * 0.42, 390)
-    : Math.min(width * 0.68, 300);
-  const imageSize = isSmall ? 88 : responsiveSize;
-  const accessoryScale = imageSize / 88;
-  const translateY = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => {
-    let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((enabled) => {
-        if (mounted) setReduceMotion(Boolean(enabled));
-      })
-      .catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (enabled) => {
-      setReduceMotion(Boolean(enabled));
-    });
-    return () => {
-      mounted = false;
-      subscription?.remove?.();
-    };
-  }, []);
+  const customSize = Number.isFinite(sizeDp) && sizeDp > 0;
+  const catSize = resolveCatSize({ size, sizeDp, prominent, width, height });
+  const stageSize = customSize ? catSize : size === 'small' ? 96 : catSize + 12;
+  const baseState = resolveCatState(mood);
+  const posterOnly = isPosterOnly({ sizeDp: catSize, animated, reduced });
+  const paused = !isFocused || !appActive;
+  const canCheer = !posterOnly && Boolean(catManifest.states.cheer?.sheet);
 
+  // Completion reaction: only increases that happen while mounted play (the initial value is ignored).
+  const [cheerRun, setCheerRun] = useState(0);
+  const [cheering, setCheering] = useState(false);
+  const seenReactionKey = useRef(reactionKey);
   useEffect(() => {
-    if (!animated || !isFocused || reduceMotion) {
-      translateY.stopAnimation();
-      scale.stopAnimation();
-      translateY.setValue(0);
-      scale.setValue(1);
-      return undefined;
+    if (reactionKey === seenReactionKey.current) return;
+    const increased = reactionKey > seenReactionKey.current;
+    seenReactionKey.current = reactionKey;
+    if (increased && canCheer) {
+      setCheerRun((run) => run + 1);
+      setCheering(true);
     }
+  }, [reactionKey, canCheer]);
+  useEffect(() => {
+    if (posterOnly) setCheering(false);
+  }, [posterOnly]);
+  useEffect(() => {
+    if (!cheering) return undefined;
+    const cheer = catManifest.states.cheer;
+    const timer = setTimeout(() => setCheering(false), (cheer.frames / cheer.fps) * 1000 + CHEER_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, [cheering, cheerRun]);
+  const handleCheerEnd = useCallback(() => setCheering(false), []);
 
-    const floatingAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(translateY, {
-          toValue: -5,
-          duration: 2100,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateY, {
-          toValue: 0,
-          duration: 2100,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
+  // Layer stack: the state being shown plus, during a 150 ms cross-fade, the one it replaces. `seq` keys the layers
+  // so the outgoing sprite stays mounted (no restart) while the new one fades in on top.
+  const targetId = cheering ? `cheer-${cheerRun}` : baseState;
+  const targetState = cheering ? 'cheer' : baseState;
+  const [stack, setStack] = useState({ id: targetId, state: targetState, previous: null, seq: 0 });
+  const [readySeq, setReadySeq] = useState(0);
+  if (stack.id !== targetId) {
+    setStack({
+      id: targetId,
+      state: targetState,
+      previous: posterOnly ? null : { state: stack.state, seq: stack.seq },
+      seq: stack.seq + 1,
+    });
+  }
+  const handleFadeDone = useCallback((seq) => {
+    setStack((current) => (current.seq === seq && current.previous ? { ...current, previous: null } : current));
+  }, []);
+  const handleReady = useCallback((seq) => setReadySeq((current) => Math.max(current, seq)), []);
 
-    const breathingAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(scale, {
-          toValue: 1.02,
-          duration: 1900,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: 1,
-          duration: 1900,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-
-    const animation = Animated.parallel([floatingAnimation, breathingAnimation]);
-    animation.start();
-
-    return () => {
-      animation.stop();
-      translateY.stopAnimation();
-      scale.stopAnimation();
-    };
-  }, [animated, isFocused, reduceMotion, scale, translateY]);
+  const currentReady = readySeq >= stack.seq;
+  const layers = stack.previous
+    ? [{ ...stack.previous, role: 'previous' }, { state: stack.state, seq: stack.seq, role: 'current' }]
+    : [{ state: stack.state, seq: stack.seq, role: 'current' }];
+  const showStars = !customSize && size !== 'small' && (baseState === 'happy' || baseState === 'excited');
+  const showGlow = isDark && catSize >= GLOW_MIN_DP && Boolean(catManifest.glow);
 
   return (
     <View
-      style={[
-        styles.stage,
-        isSmall
-          ? styles.smallStage
-          : { width: responsiveSize + 12, height: responsiveSize + 12 },
-      ]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={accessibilityLabel ?? `HabitPaw kedisi: ${mood}`}
+      importantForAccessibility="yes"
+      style={[styles.stage, { width: stageSize, height: stageSize }, style]}
     >
-      {(mood === 'happy' || mood === 'excited') && !isSmall ? (
+      {showGlow ? (
+        <Image
+          pointerEvents="none"
+          source={catManifest.glow}
+          tintColor={GLOW_COLOR}
+          fadeDuration={0}
+          style={[
+            styles.glow,
+            { width: catSize * 1.35, height: catSize * 1.35, opacity: GLOW_OPACITY },
+          ]}
+        />
+      ) : null}
+      {showStars ? (
         <>
           <Text style={[styles.star, styles.starLeft]}>✦</Text>
           <Text style={[styles.star, styles.starRight]}>✦</Text>
           <Text style={[styles.star, styles.starTop]}>✧</Text>
         </>
       ) : null}
-      <Animated.View style={{ transform: [{ translateY }, { scale }] }}>
-        <View style={{ width: imageSize, height: imageSize }}>
-          <Image
-            accessibilityRole="image"
-            accessibilityLabel={`HabitPaw kedisi: ${mood}`}
-            source={moodImages[mood] || moodImages.neutral}
-            resizeMode="contain"
-            style={[
-              styles.image,
-              isSmall
-                ? styles.smallImage
-                : { width: responsiveSize, height: responsiveSize },
-            ]}
-          />
-          {equippedItem?.image && equippedItem.previewStyle ? (
-            <Image
-              source={equippedItem.image}
-              resizeMode="contain"
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-              style={{
-                position: 'absolute',
-                zIndex: 3,
-                left: (equippedItem.previewStyle.left ?? 0) * accessoryScale,
-                top: (equippedItem.previewStyle.top ?? 0) * accessoryScale,
-                width: (equippedItem.previewStyle.width ?? 0) * accessoryScale,
-                height: (equippedItem.previewStyle.height ?? 0) * accessoryScale,
-              }}
-            />
-          ) : null}
-        </View>
-      </Animated.View>
+      <View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        style={{ width: catSize, height: catSize }}
+      >
+        {layers.map((layer) => {
+          const isCurrent = layer.role === 'current';
+          return (
+            <FadeInLayer
+              key={layer.seq}
+              fade={isCurrent && layer.seq > 0 && Boolean(stack.previous)}
+              ready={currentReady}
+              seq={layer.seq}
+              onDone={handleFadeDone}
+            >
+              <CatSprite
+                state={layer.state}
+                size={catSize}
+                posterOnly={posterOnly}
+                paused={paused || (!isCurrent && currentReady)}
+                accessoryId={accessoryId}
+                onEnd={isCurrent && layer.state === 'cheer' ? handleCheerEnd : undefined}
+                onReady={isCurrent ? () => handleReady(layer.seq) : undefined}
+              />
+            </FadeInLayer>
+          );
+        })}
+      </View>
     </View>
   );
 }

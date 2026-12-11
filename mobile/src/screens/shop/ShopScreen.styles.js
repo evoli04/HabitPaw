@@ -12,7 +12,6 @@ export const createStyles = (colors) => StyleSheet.create({
   heroTitle: { ...typography.title, fontSize: 27, color: colors.textPrimary, textAlign: 'center' },
   heroText: { ...typography.body, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.xs },
   catStage: { marginTop: spacing.sm, position: 'relative' },
-  equippedPreview: { position: 'absolute', zIndex: 3 },
   equippedLabel: { ...typography.label, color: colors.primary, marginTop: spacing.xs },
   sectionTitle: { ...typography.heading, color: colors.textPrimary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },

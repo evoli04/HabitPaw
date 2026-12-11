@@ -14,11 +14,11 @@ import {
   ScrollView,
   Text,
   TextInput,
-  Image,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ROUTES } from '../../constants/routes';
+import CatCharacter from '../cat/CatCharacter';
 import { useAppTheme } from '../../hooks/useAppTheme';
 import { layout } from '../../theme/spacing';
 import {
@@ -262,9 +262,11 @@ export default function AiHabitAssistant() {
                       </Text>
                     </View>
                     <View pointerEvents="none" style={styles.catPeek}>
-                      <Image
-                        source={require('../../../assets/cats/yandancat.png')}
-                        resizeMode="contain"
+                      <CatCharacter
+                        mood="peek"
+                        sizeDp={148}
+                        accessory={null}
+                        accessibilityLabel="Meraklı HabitPaw kedisi"
                         style={styles.catPeekImage}
                       />
                     </View>

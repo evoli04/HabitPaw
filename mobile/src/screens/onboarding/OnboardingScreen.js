@@ -27,11 +27,11 @@ import { createStyles } from './OnboardingScreen.styles';
 export { ONBOARDING_COMPLETED_KEY };
 
 const MOODS = [
-  { label: 'Üzgün', image: require('../../../assets/cats/sadcat.png') },
-  { label: 'Uykulu', image: require('../../../assets/cats/sleepingcat.png') },
-  { label: 'Sakin', image: require('../../../assets/cats/cat.png') },
-  { label: 'Mutlu', image: require('../../../assets/cats/happycat.png') },
-  { label: 'Kutlama', image: require('../../../assets/cats/celebratingcat.png') },
+  { label: 'Üzgün', mood: 'sad' },
+  { label: 'Uykulu', mood: 'sleepy' },
+  { label: 'Sakin', mood: 'neutral' },
+  { label: 'Mutlu', mood: 'happy' },
+  { label: 'Kutlama', mood: 'excited' },
 ];
 
 const ACCESSORIES = [
@@ -162,7 +162,7 @@ export default function OnboardingScreen({ navigation }) {
             showsVerticalScrollIndicator={false}
           >
             <View style={styles.visualWrap}>
-              <CatCharacter mood="happy" animated={!reduceMotion} />
+              <CatCharacter mood="happy" animated={page === 0} accessory={null} />
             </View>
             <View style={styles.copy}>
               <Text style={styles.title}>Paw ile rutinlerini kur</Text>
@@ -176,12 +176,12 @@ export default function OnboardingScreen({ navigation }) {
             >
               {MOODS.map((item) => (
                 <View key={item.label} style={styles.moodPill}>
-                  <Image
-                    source={item.image}
-                    resizeMode="contain"
-                    accessibilityRole="image"
+                  <CatCharacter
+                    mood={item.mood}
+                    sizeDp={40}
+                    animated={false}
+                    accessory={null}
                     accessibilityLabel={`Paw ${item.label} hali`}
-                    style={styles.moodImg}
                   />
                   <Text maxFontSizeMultiplier={1.35} style={styles.moodLabel}>
                     {item.label}
@@ -254,24 +254,28 @@ export default function OnboardingScreen({ navigation }) {
             contentContainerStyle={styles.pageContent}
             showsVerticalScrollIndicator={false}
           >
-            <Image
-              source={require('../../../assets/cats/yandancat.png')}
-              resizeMode="contain"
-              accessibilityRole="image"
-              accessibilityLabel="Meraklı HabitPaw kedisi"
-              style={styles.peekCat}
-            />
             <View style={styles.copy}>
               <Text style={styles.title}>Akıllı öneriler ve gizlilik</Text>
               <Text style={styles.description}>
                 Hedeflerine göre yapay zeka alışkanlık önerileri al. İstersen kendi API anahtarını ekle; anahtarın yalnızca cihazında saklanır.
               </Text>
             </View>
-            <View style={styles.privacyCard}>
-              <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
-              <Text style={styles.privacyText}>
-                BYOK API anahtarın sunucumuzda depolanmaz; cihazının güvenli deposunda tutulur.
-              </Text>
+            <View style={styles.peekGroup}>
+              {/* The peek render is cut at its right and bottom edges, so it sits on the card's top-right corner. */}
+              <CatCharacter
+                mood="peek"
+                sizeDp={150}
+                animated={page === 2}
+                accessory={null}
+                accessibilityLabel="Meraklı HabitPaw kedisi"
+                style={styles.peekCat}
+              />
+              <View style={styles.privacyCard}>
+                <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
+                <Text style={styles.privacyText}>
+                  BYOK API anahtarın sunucumuzda depolanmaz; cihazının güvenli deposunda tutulur.
+                </Text>
+              </View>
             </View>
             <View style={styles.permissionArea}>
               <AppButton

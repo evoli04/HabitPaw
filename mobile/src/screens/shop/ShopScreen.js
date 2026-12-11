@@ -183,14 +183,7 @@ export default function ShopScreen() {
                 <Text style={styles.heroTitle}>Paw’ın Gardırobu</Text>
                 <Text style={styles.heroText}>Alışkanlıklarını tamamla, coin kazan ve Paw’ı süsle.</Text>
                 <View style={styles.catStage}>
-                  <CatCharacter mood="happy" size="small" />
-                  {equippedItem?.image ? (
-                    <Image
-                      source={equippedItem.image}
-                      resizeMode="contain"
-                      style={[styles.equippedPreview, equippedItem.previewStyle]}
-                    />
-                  ) : null}
+                  <CatCharacter mood="happy" size="small" accessory={equippedItem?.id ?? null} />
                 </View>
                 <Text style={styles.equippedLabel}>
                   {equippedItem ? `${equippedItem.name} kuşanıldı` : 'Henüz bir aksesuar kuşanılmadı'}

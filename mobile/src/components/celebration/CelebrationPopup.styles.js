@@ -26,7 +26,6 @@ export const createStyles = (colors) => StyleSheet.create({
     shadowRadius: 24,
     elevation: 20,
   },
-  cat: { width: 245, height: 245 },
   copy: { alignItems: 'center', gap: spacing.xs, marginTop: -spacing.sm },
   title: { ...typography.title, color: colors.textPrimary, textAlign: 'center' },
   message: { ...typography.body, color: colors.textSecondary, textAlign: 'center' },

@@ -223,6 +223,18 @@ export default function HomeScreen({ navigation }) {
 
   const completed = habits.filter((habit) => habit.completedToday).length;
   const mood = getCatMood(completed, habits.length);
+
+  // Each time the completed count goes up the cat plays its one-shot cheer. The first data load only records the
+  // baseline, so opening the app with habits already done does not cheer.
+  const [reactionKey, setReactionKey] = useState(0);
+  const previousCompletedRef = useRef(null);
+  const hasTodayData = Boolean(todayQuery.data);
+  useEffect(() => {
+    if (!hasTodayData) return;
+    const previous = previousCompletedRef.current;
+    previousCompletedRef.current = completed;
+    if (previous !== null && completed > previous) setReactionKey((key) => key + 1);
+  }, [completed, hasTodayData]);
   const displayName = getDisplayName(user, profileQuery.data);
   const date = new Intl.DateTimeFormat('tr-TR', {
     weekday: 'long',
@@ -293,7 +305,7 @@ export default function HomeScreen({ navigation }) {
           <Text style={styles.date}>{date}</Text>
         </View>
         <View style={styles.catArea}>
-          <CatCharacter mood={mood} prominent />
+          <CatCharacter mood={mood} prominent reactionKey={reactionKey} />
           <CatMoodMessage mood={mood} />
         </View>
         <DailyProgressCard completed={completed} total={habits.length} />

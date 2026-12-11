@@ -1,5 +1,6 @@
 import { Component } from 'react';
-import { Appearance, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Appearance, Pressable, StyleSheet, Text, View } from 'react-native';
+import CatCharacter from '../cat/CatCharacter';
 import { darkColors, lightColors } from '../../theme/colors';
 import { radii, spacing } from '../../theme/spacing';
 import { typography } from '../../theme/typography';
@@ -38,12 +39,13 @@ export default class ErrorBoundary extends Component {
         accessibilityRole="alert"
         style={[styles.container, { backgroundColor: colors.background }]}
       >
-        <Image
-          source={require('../../../assets/cats/sadcat.png')}
-          resizeMode="contain"
-          accessibilityRole="image"
+        {/* Rendered outside the providers: CatCharacter needs none of them and falls back to Appearance. */}
+        <CatCharacter
+          mood="sad"
+          sizeDp={180}
+          animated={false}
+          accessory={null}
           accessibilityLabel="Üzgün HabitPaw kedisi"
-          style={styles.image}
         />
         <Text style={[styles.title, { color: colors.textPrimary }]}>Bir şeyler ters gitti</Text>
         <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
@@ -73,11 +75,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: spacing.xl,
     gap: spacing.md,
-  },
-  image: {
-    width: 180,
-    height: 180,
-    borderRadius: 32,
   },
   title: {
     ...typography.title,

@@ -6,14 +6,9 @@ export const createStyles = (colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    smallStage: { width: 96, height: 96 },
-    image: {
-      borderRadius: 42,
-    },
-    smallImage: {
-      width: 88,
-      height: 88,
-      borderRadius: 24,
+    glow: {
+      position: 'absolute',
+      zIndex: 0,
     },
     star: {
       position: 'absolute',

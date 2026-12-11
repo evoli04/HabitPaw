@@ -98,7 +98,7 @@ export const createStyles = (colors) => StyleSheet.create({
     alignSelf: 'flex-end',
     marginBottom: -spacing.md,
   },
-  catPeekImage: { width: 148, height: 148, marginTop: -8, marginLeft: -16 },
+  catPeekImage: { marginTop: -36, marginLeft: -56 },
   label: { ...typography.caption, color: colors.textPrimary, fontWeight: '800' },
   input: {
     minHeight: 108,

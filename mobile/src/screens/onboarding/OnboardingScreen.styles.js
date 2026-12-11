@@ -44,11 +44,6 @@ export const createStyles = (colors) =>
       justifyContent: 'center',
       width: '100%',
     },
-    peekCat: {
-      width: 170,
-      height: 170,
-      borderRadius: 34,
-    },
     moodStrip: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -65,11 +60,6 @@ export const createStyles = (colors) =>
       backgroundColor: colors.surface,
       borderWidth: 1,
       borderColor: colors.border,
-    },
-    moodImg: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
     },
     moodLabel: {
       ...typography.caption,
@@ -137,6 +127,14 @@ export const createStyles = (colors) =>
       fontSize: 11,
       color: colors.textSecondary,
       textAlign: 'center',
+    },
+    peekGroup: {
+      width: '100%',
+    },
+    peekCat: {
+      alignSelf: 'flex-end',
+      marginBottom: -6,
+      zIndex: 1,
     },
     privacyCard: {
       width: '100%',
