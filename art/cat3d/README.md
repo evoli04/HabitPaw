@@ -1,6 +1,6 @@
 # HabitPaw 3D cat (step 4 prototype)
 
-Headless Blender pipeline: Rodin GLB -> cleaned, rigged, textured cat -> state posters and a 16-frame idle loop.
+Headless Blender pipeline: Rodin GLB -> cleaned, rigged, textured cat -> state posters and the 16-frame sprite sheets of all 7 states.
 
 - Blender 5.3.1 (Python 3.14, Pillow and numpy are available inside Blender's Python). Headless only, one Blender
   process at a time. No network, no paid API.
@@ -27,10 +27,11 @@ Single stage: `blender -b --factory-startup --python art/cat3d/scripts/<script> 
 | 6 | `06_poses.py` | `build/posters/<state>.png` (512, transparent), `contact_light.png`, `contact_dark.png` |
 | 7 | `07_neutral_loop.py` | `build/anim/neutral.webp` (2048x2048, 4x4), `neutral_strip.png`, `anim_report.json` |
 | 8 | `08_rig_test.py` | `build/rigtest/contact_rig.png` (head, ears, paws, tail, hop, squash; front and 3/4 views) |
+| 9 | `09_state_loops.py [--states all\|sad,happy,...] [--quality 78] [--look ...]` | all 7 state animations: `build/sheets/<state>.webp` (2048x2048, 4x4 of 512), `build/posters/<state>.webp`, `build/manifest.json` (fps, frames, cols, rows, cell, loop, posterFrame, bytes), `build/anim/all_strips.png` + `all_strips_dark.png` (check pages), `build/anim/frames/<state>/fNN.png`, `build/anim/loops_report.json` |
 
 Support modules: `cat_lib.py` (paths, stages, tail curve), `render_lib.py` (render settings, shared camera, lights),
 `materials_lib.py` (both looks, decal mixers, `set_expression`), `rig_lib.py` (bones, pose helpers),
-`poses_lib.py` (state poses and the idle loop), `img_lib.py` (premultiplied downscale with colour bleed, contact sheets).
+`poses_lib.py` (state poses and the idle loop), `loops_lib.py` (per-state loop functions: base pose + motion, cheer key poses), `img_lib.py` (premultiplied downscale with colour bleed, contact sheets).
 `rig_weights_view.py` is a debug tool (weight heat maps -> `build/rigtest/weights_sheet.png`).
 
 ## Settings
