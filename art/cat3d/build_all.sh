@@ -13,7 +13,7 @@ LOOK_ARG=()
 
 run() { echo "=== $1"; "$BLENDER" -b --factory-startup --python "$S/$1" -- "${@:2}"; }
 
-stages=("$@"); [ ${#stages[@]} -eq 0 ] && stages=(1 2 3 4 5 6 7 8 9)
+stages=("$@"); [ ${#stages[@]} -eq 0 ] && stages=(1 2 3 4 5 6 7 8 9 10 11)
 for st in "${stages[@]}"; do
   case "$st" in
     1) run 01_import_normalize.py ;;
@@ -25,6 +25,8 @@ for st in "${stages[@]}"; do
     7) run 07_neutral_loop.py ;;                           # build/anim/neutral.webp + neutral_strip.png
     8) run 08_rig_test.py ;;                               # build/rigtest/contact_rig.png
     9) run 09_state_loops.py --states all "${LOOK_ARG[@]}" ;;             # sheets/*.webp, posters/*.webp, manifest.json, anim/all_strips*.png
+    10) run 10_accessories.py ;;                           # build/accessories/ ONLY: layer sheets, posters, manifest, store icons, contact*.png (needs stage 5, contact pages need stage 9 frames)
+    11) run 11_icons.py ;;                                 # build/icons/ ONLY: app icon set + contact.png
     *) echo "unknown stage $st"; exit 1 ;;
   esac
 done
