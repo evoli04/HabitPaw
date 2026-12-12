@@ -1,17 +1,21 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-// Integrity of the generated 3D cat manifest (mobile/src/assets/catManifest.js): every file it requires exists, sheets
-// have the pixel size the metadata promises, accessory bboxes lie inside the 512 px cat frame and the shop has its icons.
+// Integrity of the generated 3D cat manifest (mobile/src/assets/catManifest.js): every file it requires exists, every
+// sheet page has the pixel size the metadata promises, accessory bboxes lie inside the 512 px cat frame and the shop has
+// its icons. A state's frames are spread over `pages` (4 x 4 cells each; 32 frames = 2 pages), no old one-sheet files remain.
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const manifestPath = path.resolve(here, '../assets/catManifest.js');
+const assetsRoot = path.resolve(here, '../../assets/cat3d');
 const shopItemsPath = path.resolve(here, '../constants/shopItems.js');
 const STATES = ['neutral', 'sad', 'sleepy', 'happy', 'excited', 'cheer', 'peek'];
 const FRAME = 512;
+const FRAMES = 32;
+const PAGE_CELLS = 16;
 
 /** Evaluates the generated module with a `require` that checks the file exists and returns its absolute path. */
 function loadManifest() {
@@ -45,29 +49,60 @@ function webpSize(file) {
 
 const { manifest, required } = loadManifest();
 
+function filesUnder(dir) {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    return statSync(full).isDirectory() ? filesUnder(full) : [full];
+  });
+}
+
 test('every file the manifest requires exists', () => {
   assert.ok(required.length > 30, `only ${required.length} requires found`);
   for (const file of required) assert.ok(existsSync(file), `missing ${file}`);
 });
 
-test('every cat state has a poster and a sheet that match their metadata', () => {
+test('no file in mobile/assets/cat3d is unused (the old one-sheet files are gone)', () => {
+  const used = new Set(required);
+  const stale = filesUnder(assetsRoot).filter((file) => !used.has(file));
+  assert.deepEqual(stale, [], 'files the manifest does not require');
+  for (const state of STATES) assert.equal(existsSync(path.join(assetsRoot, 'sheets', `${state}.webp`)), false, `${state}.webp`);
+});
+
+test('every cat state has a poster and sheet pages that match their metadata', () => {
   for (const state of STATES) {
     const entry = manifest.states[state];
     assert.ok(entry, `state ${state} missing`);
-    assert.ok(entry.frames <= entry.cols * entry.rows, `${state}: frames do not fit the grid`);
+    assert.equal(entry.sheet, undefined, `${state}: the one-sheet field is replaced by pages`);
+    assert.equal(entry.frames, FRAMES, `${state}: frames`);
     assert.ok(entry.fps > 0, `${state}: fps`);
+    assert.equal(entry.cols * entry.rows, PAGE_CELLS, `${state}: cells per page`);
+    assert.ok(Array.isArray(entry.pages), `${state}: pages`);
+    assert.equal(entry.pages.length, Math.ceil(entry.frames / (entry.cols * entry.rows)), `${state}: page count`);
+    assert.ok(entry.frames <= entry.cols * entry.rows * entry.pages.length, `${state}: frames do not fit the pages`);
     assert.ok(entry.posterFrame >= 0 && entry.posterFrame < entry.frames, `${state}: posterFrame`);
     assert.deepEqual(webpSize(entry.poster), { w: entry.cell, h: entry.cell }, `${state} poster size`);
-    assert.deepEqual(
-      webpSize(entry.sheet),
-      { w: entry.cols * entry.cell, h: entry.rows * entry.cell },
-      `${state} sheet size`,
-    );
+    entry.pages.forEach((page, i) => {
+      assert.deepEqual(
+        webpSize(page),
+        { w: entry.cols * entry.cell, h: entry.rows * entry.cell },
+        `${state} page ${i} size`,
+      );
+    });
     assert.ok(entry.cols * entry.cell <= 2048 && entry.rows * entry.cell <= 2048, `${state}: 2048 px texture budget`);
   }
 });
 
-test('accessory layers: files exist, bbox lies inside the cat frame, sheet = cols x rows cells of the bbox size', () => {
+test('frame rates and loop modes: 32 frames at 20 fps (excited and cheer 24), only cheer plays once', () => {
+  for (const state of STATES) {
+    const { fps, loop, frames } = manifest.states[state];
+    assert.equal(fps, state === 'excited' || state === 'cheer' ? 24 : 20, `${state} fps`);
+    assert.equal(loop, state !== 'cheer', `${state} loop`);
+    assert.ok(Math.abs((frames / fps) * 1000 - (fps === 20 ? 1600 : 1333)) < 2, `${state} keeps its loop length`);
+  }
+  assert.ok(manifest.states.cheer.posterFrame >= 8 && manifest.states.cheer.posterFrame <= 16, 'cheer poster is the peak of the jump');
+});
+
+test('accessory layers: files exist, bbox lies inside the cat frame, every page = cols x rows cells of the bbox size', () => {
   const ids = Object.keys(manifest.accessories);
   assert.deepEqual(ids.sort(), ['bow', 'gold_necklace', 'medal', 'party_hat']);
   let layers = 0;
@@ -83,11 +118,16 @@ test('accessory layers: files exist, bbox lies inside the cat frame, sheet = col
       const [x, y, w, h] = layer.bbox;
       assert.ok(w > 0 && h > 0, `${id}/${state}: empty bbox`);
       assert.ok(x >= 0 && y >= 0 && x + w <= FRAME && y + h <= FRAME, `${id}/${state}: bbox ${layer.bbox} leaves the ${FRAME} px frame`);
-      assert.ok(layer.frames <= layer.cols * layer.rows, `${id}/${state}: frames do not fit the grid`);
+      assert.equal(layer.sheet, undefined, `${id}/${state}: the one-sheet field is replaced by pages`);
       assert.equal(layer.frames, manifest.states[state].frames, `${id}/${state}: frame count must match the cat state`);
+      assert.equal(layer.cols * layer.rows, manifest.states[state].cols * manifest.states[state].rows, `${id}/${state}: page grid`);
+      assert.equal(layer.pages.length, manifest.states[state].pages.length, `${id}/${state}: page count must match the cat state`);
+      assert.ok(layer.frames <= layer.cols * layer.rows * layer.pages.length, `${id}/${state}: frames do not fit the pages`);
       assert.ok(layer.posterFrame >= 0 && layer.posterFrame < layer.frames, `${id}/${state}: posterFrame`);
       assert.equal(layer.posterFrame, manifest.states[state].posterFrame, `${id}/${state}: poster pose must match the cat poster`);
-      assert.deepEqual(webpSize(layer.sheet), { w: layer.cols * w, h: layer.rows * h }, `${id}/${state} sheet size`);
+      layer.pages.forEach((page, i) => {
+        assert.deepEqual(webpSize(page), { w: layer.cols * w, h: layer.rows * h }, `${id}/${state} page ${i} size`);
+      });
       assert.deepEqual(webpSize(layer.poster), { w, h }, `${id}/${state} poster size`);
     }
   }

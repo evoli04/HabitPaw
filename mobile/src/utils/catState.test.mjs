@@ -76,8 +76,9 @@ test('getSpriteStartMs lands inside the requested frame', () => {
   }
 });
 
-test('getSpriteCell walks the grid row by row', () => {
-  assert.deepEqual(getSpriteCell(0, 4), { col: 0, row: 0 });
-  assert.deepEqual(getSpriteCell(5, 4), { col: 1, row: 1 });
-  assert.deepEqual(getSpriteCell(15, 4), { col: 3, row: 3 });
+test('getSpriteCell walks the grid row by row (page 0)', () => {
+  assert.deepEqual(getSpriteCell(0, 4, 4), { page: 0, col: 0, row: 0 });
+  assert.deepEqual(getSpriteCell(5, 4, 4), { page: 0, col: 1, row: 1 });
+  assert.deepEqual(getSpriteCell(15, 4, 4), { page: 0, col: 3, row: 3 });
+  assert.deepEqual(getSpriteCell(5, 4), { page: 0, col: 1, row: 1 });
 });

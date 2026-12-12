@@ -10,6 +10,7 @@ import { useMotionReduced } from '../../hooks/useMotionReduced';
 import { useSafeIsFocused } from '../../hooks/useSafeIsFocused';
 import { darkColors, lightColors } from '../../theme/colors';
 import { isPosterOnly, resolveCatSize, resolveCatState } from '../../utils/catState';
+import { getSpritePages } from '../../utils/spriteFrame';
 import CatSprite from './CatSprite';
 import { createStyles } from './CatCharacter.styles';
 
@@ -79,7 +80,7 @@ function CatCharacter({
   const baseState = resolveCatState(mood);
   const posterOnly = isPosterOnly({ sizeDp: catSize, animated, reduced });
   const paused = !isFocused || !appActive;
-  const canCheer = !posterOnly && Boolean(catManifest.states.cheer?.sheet);
+  const canCheer = !posterOnly && getSpritePages(catManifest.states.cheer).length > 0;
 
   // Completion reaction: only increases that happen while mounted play (the initial value is ignored).
   const [cheerRun, setCheerRun] = useState(0);

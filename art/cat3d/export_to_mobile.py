@@ -5,31 +5,37 @@
     python3 art/cat3d/export_to_mobile.py --check    # only list which sheets and posters exist
 
 Reads (never writes) art/cat3d/build/:
-  manifest.json              per state: fps, frames, cols, rows, cell, loop, posterFrame (optional; see below)
-  sheets/<state>.webp        animation sheet (falls back to anim/<state>.webp, e.g. anim/neutral.webp)
+  manifest.json              per state: fps, frames, cols, rows, cell, loop, posterFrame, pages (optional; see below)
+  sheets/<state>_p<i>.webp   animation sheet pages: `cols` x `rows` cells of `cell` px each, frame f on page
+                             floor(f / (cols * rows)), cell f % (cols * rows), row-major. 32 frames = 2 pages (p0, p1).
+                             The manifest lists them in `pages`; without it the files are found by name. The old one-sheet
+                             layout (`sheet`, sheets/<state>.webp or anim/<state>.webp) still exports, as one page.
   posters/<state>.webp|.png  512 px transparent poster (PNG is converted to WebP; with neither, frame
-                             `posterFrame` is cut out of the sheet)
+                             `posterFrame` is cut out of the pages)
 
 Accessory layers (build/accessories/, written by scripts/10_accessories.py):
-  accessories/manifest.json  "accessories": { "<id>": { "<state>": { sheet, poster, frames, cols, rows, posterFrame,
+  accessories/manifest.json  "accessories": { "<id>": { "<state>": { pages, poster, frames, cols, rows, posterFrame,
                                                     bbox: {x, y, w, h} (position and size in the 512 px cat frame),
                                                     ... } or null } },  "icons": { "<id>": { webp, png, size } }
-  accessories/<id>/<state>.webp         cols x rows grid of w x h cells (one cropped transparent frame each)
+  accessories/<id>/<state>_p<i>.webp    cols x rows grid of w x h cells (one cropped transparent frame each), one file per
+                                        page, same page layout as the cat (`pages` lists them; old `sheet` = one page)
   accessories/<id>/<state>_poster.webp  the `posterFrame` cell, same w x h
   accessories/<id>/icon.webp            256 px shop card icon
-A `null` layer (accessory hidden in that state, e.g. `peek`) stays `null` in the app manifest. The sheet is driven by the
-same frame clock as the cat sheet; the poster is used in poster mode (small, reduced motion).
+A `null` layer (accessory hidden in that state, e.g. `peek`) stays `null` in the app manifest. The pages are driven by the
+same frame clock as the cat pages; the poster is used in poster mode (small, reduced motion).
 
 App icon set (build/icons/): icon.png, android-icon-{foreground,background,monochrome}.png, splash-icon.png, favicon.png are
 copied over mobile/assets/ at the sizes the app already uses (existing-size/ for the Android layers). `--no-app-icons` skips it.
 
 Writes:
-  mobile/assets/cat3d/sheets/*.webp, posters/*.webp, accessories/<id>/*.webp, glow.png
-  mobile/src/assets/catManifest.js   static require() calls + per-state metadata (the only file the app imports)
+  mobile/assets/cat3d/sheets/<state>_p<i>.webp, posters/*.webp, accessories/<id>/<state>_p<i>.webp (+ posters, icons), glow.png
+  mobile/src/assets/catManifest.js   static `pages: [require(), ...]` arrays + per-state metadata (the only file the app imports)
+  Files the manifest no longer lists (e.g. the old one-sheet <state>.webp) are deleted from mobile/assets/cat3d.
   mobile/assets/{icon,favicon,splash-icon,android-icon-*}.png   (app icon set)
 
-Without build/manifest.json it works from what exists (anim/neutral.webp + posters/*.png), so it can be re-run once
-task 44 has produced the other sheets. A state without a sheet is exported as poster only (`sheet: null`).
+Without build/manifest.json it works from what exists (sheets/<state>_p*.webp or anim/neutral.webp + posters/*.png), so it
+can be re-run while the build is incomplete. A state without a sheet is exported as poster only (`pages: []`).
+`--out-dir DIR` writes the assets and manifest under DIR instead of the app (a dry run for testing a build).
 
 Needs Python 3 with Pillow (WebP support).
 """
@@ -58,14 +64,24 @@ APP_ICONS = {
 }
 
 STATES = ["neutral", "sad", "sleepy", "happy", "excited", "cheer", "peek"]
-DEFAULTS = {"fps": 10, "frames": 16, "cols": 4, "rows": 4, "cell": 512, "loop": True, "posterFrame": 0}
-STATE_DEFAULTS = {"excited": {"fps": 12}, "cheer": {"fps": 12, "loop": False}}
+# Used only for fields a build manifest leaves out: 32 frames on 2 pages of 4x4 cells (20 fps, 24 for excited and cheer).
+DEFAULTS = {"fps": 20, "frames": 32, "cols": 4, "rows": 4, "cell": 512, "loop": True, "posterFrame": 0}
+STATE_DEFAULTS = {"excited": {"fps": 24}, "cheer": {"fps": 24, "loop": False, "posterFrame": 12}}
+MAX_TEXTURE = 2048
 POSTER_QUALITY = 88
 GLOW_SIZE = 256
 
 
 def log(msg):
     print(msg, flush=True)
+
+
+def rel(path):
+    """Path relative to the repo for log lines (an --out-dir outside the repo is shown in full)."""
+    try:
+        return path.relative_to(ROOT)
+    except ValueError:
+        return path
 
 
 def load_build_manifest():
@@ -115,27 +131,61 @@ def make_glow(dest):
     img.save(dest, "PNG", optimize=True)
 
 
+def numbered_pages(directory, stem):
+    """<stem>_p0.webp, <stem>_p1.webp ... found in `directory`, in page order."""
+    found = [p for p in directory.glob(f"{stem}_p[0-9]*.webp") if p.stem[len(stem) + 2:].isdigit()]
+    return sorted(found, key=lambda p: int(p.stem[len(stem) + 2:]))
+
+
+def page_sources(meta, base, directory, stem, *legacy):
+    """Page files of one sheet: the manifest `pages`, else its old single `sheet`, else <stem>_p<i>.webp on disk, else a legacy file."""
+    if isinstance(meta.get("pages"), list) and meta["pages"]:
+        return [base / p for p in meta["pages"]]
+    if meta.get("sheet"):
+        return [base / meta["sheet"]]
+    found = numbered_pages(directory, stem)
+    if found:
+        return found
+    old = first_existing(*legacy)
+    return [old] if old else []
+
+
+def check_pages(label, pages, cell_w, cell_h, cols, rows, frames, errors):
+    """Every page is a cols x rows grid of cell_w x cell_h cells and there are exactly enough pages for `frames`."""
+    per_page = cols * rows
+    need = -(-frames // per_page)
+    if len(pages) != need:
+        errors.append(f"{label}: {frames} frames on a {cols}x{rows} grid need {need} page(s), found {len(pages)}")
+    for src in pages:
+        size = Image.open(src).size
+        if size != (cols * cell_w, rows * cell_h):
+            errors.append(f"{label}: page {src.name} is {size}, expected {(cols * cell_w, rows * cell_h)}")
+        if max(size) > MAX_TEXTURE:
+            errors.append(f"{label}: page {src.name} {size} exceeds the {MAX_TEXTURE} px texture budget")
+
+
 def export_state(state, meta, errors):
-    sheet_src = first_existing(BUILD / "sheets" / f"{state}.webp", BUILD / "anim" / f"{state}.webp")
+    sources = page_sources(meta, BUILD, BUILD / "sheets", state, BUILD / "sheets" / f"{state}.webp", BUILD / "anim" / f"{state}.webp")
+    missing = [p for p in sources if not p.is_file()]
+    if missing:
+        errors.append(f"{state}: sheet page(s) missing: {', '.join(str(p.relative_to(BUILD)) for p in missing)}")
+        sources = [p for p in sources if p.is_file()]
     poster_src = first_existing(BUILD / "posters" / f"{state}.webp", BUILD / "posters" / f"{state}.png")
     entry = {**DEFAULTS, **STATE_DEFAULTS.get(state, {}), **{k: v for k, v in meta.items() if k in DEFAULTS}}
     entry["bytes"] = 0
 
-    sheet_img = None
-    if sheet_src:
-        sheet_img = Image.open(sheet_src)
-        cell = int(entry["cell"])
+    cell = int(entry["cell"])
+    if sources:
+        first = Image.open(sources[0])
         if "cols" not in meta:
-            entry["cols"] = sheet_img.width // cell
+            entry["cols"] = first.width // cell
         if "rows" not in meta:
-            entry["rows"] = sheet_img.height // cell
-        want = (entry["cols"] * cell, entry["rows"] * cell)
-        if sheet_img.size != want:
-            errors.append(f"{state}: sheet is {sheet_img.size}, manifest says {want}")
-        if entry["frames"] > entry["cols"] * entry["rows"]:
-            errors.append(f"{state}: {entry['frames']} frames do not fit a {entry['cols']}x{entry['rows']} grid")
-        if max(sheet_img.size) > 2048:
-            errors.append(f"{state}: sheet {sheet_img.size} exceeds the 2048 px texture budget")
+            entry["rows"] = first.height // cell
+        if "frames" not in meta:  # no manifest: every cell of every page
+            entry["frames"] = entry["cols"] * entry["rows"] * len(sources)
+        check_pages(state, sources, cell, cell, entry["cols"], entry["rows"], entry["frames"], errors)
+        if not 0 <= entry["posterFrame"] < entry["frames"]:
+            errors.append(f"{state}: posterFrame {entry['posterFrame']} is outside 0..{entry['frames'] - 1}")
 
     poster_dest = ASSETS / "posters" / f"{state}.webp"
     if poster_src and poster_src.suffix == ".webp":
@@ -143,23 +193,21 @@ def export_state(state, meta, errors):
         poster_dest.write_bytes(poster_src.read_bytes())
     elif poster_src:
         save_webp(Image.open(poster_src).convert("RGBA"), poster_dest)
-    elif sheet_img is not None:
-        cell, f = int(entry["cell"]), int(entry["posterFrame"])
-        col, row = f % entry["cols"], f // entry["cols"]
-        save_webp(sheet_img.convert("RGBA").crop((col * cell, row * cell, (col + 1) * cell, (row + 1) * cell)), poster_dest)
+    elif sources:
+        f, per_page = int(entry["posterFrame"]), entry["cols"] * entry["rows"]
+        page, local = min(f // per_page, len(sources) - 1), f % per_page
+        col, row = local % entry["cols"], local // entry["cols"]
+        save_webp(Image.open(sources[page]).convert("RGBA").crop((col * cell, row * cell, (col + 1) * cell, (row + 1) * cell)), poster_dest)
         log(f"  {state}: no poster in build/, cut frame {f} out of the sheet")
     else:
         return None
     entry["bytes"] += poster_dest.stat().st_size
 
-    if sheet_src:
-        sheet_dest = ASSETS / "sheets" / f"{state}.webp"
-        sheet_dest.parent.mkdir(parents=True, exist_ok=True)
-        sheet_dest.write_bytes(sheet_src.read_bytes())
-        entry["bytes"] += sheet_dest.stat().st_size
-        entry["sheet"] = f"sheets/{state}.webp"
-    else:
-        entry["sheet"] = None
+    entry["pages"] = []
+    for i, src in enumerate(sources):
+        dest = ASSETS / "sheets" / f"{state}_p{i}.webp"
+        entry["bytes"] += copy_file(src, dest)
+        entry["pages"].append(f"sheets/{state}_p{i}.webp")
     entry["poster"] = f"posters/{state}.webp"
     return entry
 
@@ -178,8 +226,9 @@ def read_bbox(meta):
 
 
 def export_accessories(raw, errors):
-    """Copy accessory sheets / posters; returns {id: {state: entry | None}}. `None` layers are kept as None."""
+    """Copy accessory pages / posters; returns {id: {state: entry | None}}. `None` layers are kept as None."""
     out = {}
+    acc_dir = BUILD / "accessories"
     for acc_id, per_state in raw.items():
         for state, meta in (per_state or {}).items():
             if state not in STATES:
@@ -188,38 +237,39 @@ def export_accessories(raw, errors):
             if meta is None:
                 out.setdefault(acc_id, {})[state] = None
                 continue
-            src = BUILD / "accessories" / meta.get("sheet", "")
-            if not src.is_file():
-                errors.append(f"accessory {acc_id}/{state}: sheet {meta.get('sheet')} missing")
+            sources = page_sources(meta, acc_dir, acc_dir / acc_id, state)
+            missing = [p for p in sources if not p.is_file()]
+            if not sources or missing:
+                errors.append(f"accessory {acc_id}/{state}: sheet page(s) missing "
+                              f"({', '.join(str(p.relative_to(acc_dir)) for p in missing) or 'none listed'})")
                 continue
             x, y, w, h = read_bbox(meta)
-            cols, rows, frames = int(meta.get("cols", 4)), int(meta.get("rows", 4)), int(meta.get("frames", 16))
+            cols, rows = int(meta.get("cols", 4)), int(meta.get("rows", 4))
+            frames = int(meta.get("frames", cols * rows * len(sources)))
             if min(w, h) <= 0 or x < 0 or y < 0 or x + w > CAT_SPACE or y + h > CAT_SPACE:
                 errors.append(f"accessory {acc_id}/{state}: bbox {[x, y, w, h]} is outside the {CAT_SPACE} px cat frame")
-            if frames > cols * rows:
-                errors.append(f"accessory {acc_id}/{state}: {frames} frames do not fit a {cols}x{rows} grid")
-            sheet_img = Image.open(src)
-            if sheet_img.size != (cols * w, rows * h):
-                errors.append(f"accessory {acc_id}/{state}: sheet {sheet_img.size} != {(cols * w, rows * h)} (cols*w, rows*h)")
-            if max(sheet_img.size) > 2048:
-                errors.append(f"accessory {acc_id}/{state}: sheet {sheet_img.size} exceeds the 2048 px texture budget")
+            check_pages(f"accessory {acc_id}/{state}", sources, w, h, cols, rows, frames, errors)
 
             poster_frame = int(meta.get("posterFrame", 0))
-            sheet_dest = ASSETS / "accessories" / acc_id / f"{state}.webp"
             poster_dest = ASSETS / "accessories" / acc_id / f"{state}_poster.webp"
-            size = copy_file(src, sheet_dest)
-            poster_src = BUILD / "accessories" / meta["poster"] if meta.get("poster") else None
+            size, pages = 0, []
+            for i, src in enumerate(sources):
+                size += copy_file(src, ASSETS / "accessories" / acc_id / f"{state}_p{i}.webp")
+                pages.append(f"accessories/{acc_id}/{state}_p{i}.webp")
+            poster_src = acc_dir / meta["poster"] if meta.get("poster") else None
             if poster_src and poster_src.is_file():
                 size += copy_file(poster_src, poster_dest)
                 if Image.open(poster_src).size != (w, h):
                     errors.append(f"accessory {acc_id}/{state}: poster {Image.open(poster_src).size} != bbox size {(w, h)}")
-            else:  # no poster in the build: cut the poster frame out of the sheet
-                col, row = poster_frame % cols, poster_frame // cols
-                save_webp(sheet_img.convert("RGBA").crop((col * w, row * h, (col + 1) * w, (row + 1) * h)), poster_dest)
+            else:  # no poster in the build: cut the poster frame out of the pages
+                per_page = cols * rows
+                page, local = min(poster_frame // per_page, len(sources) - 1), poster_frame % per_page
+                col, row = local % cols, local // cols
+                save_webp(Image.open(sources[page]).convert("RGBA").crop((col * w, row * h, (col + 1) * w, (row + 1) * h)), poster_dest)
                 size += poster_dest.stat().st_size
                 log(f"  accessory {acc_id}/{state}: no poster in build/, cut frame {poster_frame} out of the sheet")
             out.setdefault(acc_id, {})[state] = {
-                "sheet": f"accessories/{acc_id}/{state}.webp", "poster": f"accessories/{acc_id}/{state}_poster.webp",
+                "pages": pages, "poster": f"accessories/{acc_id}/{state}_poster.webp",
                 "bbox": [x, y, w, h], "frames": frames, "cols": cols, "rows": rows, "posterFrame": poster_frame,
                 "bytes": size,
             }
@@ -273,13 +323,20 @@ def js_value(v):
     return json.dumps(v)
 
 
+def pages_js(indent, pages):
+    """`pages: [require(...), ...]`, one static require per sheet page (Metro needs literal paths)."""
+    if not pages:
+        return [f"{indent}pages: [],"]
+    return [f"{indent}pages: ["] + [f"{indent}  require('../../assets/cat3d/{p}')," for p in pages] + [f"{indent}],"]
+
+
 def write_manifest_js(states, accessories, icons):
     lines = [
         "// Generated by art/cat3d/export_to_mobile.py. Do not edit by hand; re-run the script after a 3D cat build.",
         "// Metro needs static require() calls, which is why the file is generated instead of read from JSON.",
         "",
         "export const catManifest = {",
-        "  version: 2,",
+        "  version: 3,",
         "  cell: 512,",
         "  glow: require('../../assets/cat3d/glow.png'),",
         "  states: {",
@@ -290,7 +347,7 @@ def write_manifest_js(states, accessories, icons):
             continue
         lines.append(f"    {state}: {{")
         lines.append(f"      poster: require('../../assets/cat3d/{e['poster']}'),")
-        lines.append(f"      sheet: {('require(' + repr('../../assets/cat3d/' + e['sheet']) + ')') if e['sheet'] else 'null'},")
+        lines.extend(pages_js("      ", e["pages"]))
         for key in ("fps", "frames", "cols", "rows", "cell", "loop", "posterFrame", "bytes"):
             lines.append(f"      {key}: {js_value(e[key])},")
         lines.append("    },")
@@ -303,7 +360,7 @@ def write_manifest_js(states, accessories, icons):
                 lines.append(f"      {state}: null,")
                 continue
             lines.append(f"      {state}: {{")
-            lines.append(f"        sheet: require('../../assets/cat3d/{a['sheet']}'),")
+            lines.extend(pages_js("        ", a["pages"]))
             lines.append(f"        poster: require('../../assets/cat3d/{a['poster']}'),")
             for key in ("bbox", "frames", "cols", "rows", "posterFrame", "bytes"):
                 lines.append(f"        {key}: {js_value(a[key])},")
@@ -330,21 +387,26 @@ def prune(keep):
             for f in sorted(d.rglob("*")):
                 if f.is_file() and f.relative_to(ASSETS).as_posix() not in keep:
                     f.unlink()
-                    log(f"  removed stale {f.relative_to(ROOT)}")
+                    log(f"  removed stale {rel(f)}")
             for sub_dir in sorted(d.rglob("*"), reverse=True):
                 if sub_dir.is_dir() and not any(sub_dir.iterdir()):
                     sub_dir.rmdir()
 
 
 def main():
-    global BUILD
+    global BUILD, ASSETS, MANIFEST_JS
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--check", action="store_true", help="only list which sheets and posters exist, write nothing")
+    parser.add_argument("--check", action="store_true", help="only list which sheet pages and posters exist, write nothing")
     parser.add_argument("--build-dir", type=Path, default=BUILD, help="read from this directory instead of art/cat3d/build "
                         "(used to test the app with synthetic sheets)")
     parser.add_argument("--no-app-icons", action="store_true", help="do not replace the app icon set in mobile/assets")
+    parser.add_argument("--out-dir", type=Path, help="write cat3d/ assets and catManifest.js under this directory instead of the "
+                        "app (a dry run; also skips the app icons)")
     args = parser.parse_args()
     BUILD = args.build_dir.resolve()
+    if args.out_dir:
+        ASSETS, MANIFEST_JS = args.out_dir.resolve() / "assets" / "cat3d", args.out_dir.resolve() / "catManifest.js"
+        args.no_app_icons = True
     if not BUILD.is_dir():
         sys.exit(f"missing {BUILD}")
 
@@ -356,13 +418,16 @@ def main():
     if args.check:
         log("--check: nothing is written; run without it to export")
         for state in STATES:
-            sheet = first_existing(BUILD / "sheets" / f"{state}.webp", BUILD / "anim" / f"{state}.webp")
+            pages = page_sources(meta_by_state.get(state, {}), BUILD, BUILD / "sheets", state,
+                                 BUILD / "sheets" / f"{state}.webp", BUILD / "anim" / f"{state}.webp")
+            have = sum(1 for p in pages if p.is_file())
             poster = first_existing(BUILD / "posters" / f"{state}.webp", BUILD / "posters" / f"{state}.png")
-            log(f"  {state:8s} sheet={'yes' if sheet else 'no ':3s} poster={'yes' if poster else 'no'}")
+            log(f"  {state:8s} pages={have}/{len(pages)} poster={'yes' if poster else 'no'}")
         for acc_id, per_state in acc_raw.items():
             have = [st for st, m in (per_state or {}).items() if m]
+            pages = [len(page_sources(m, BUILD / "accessories", BUILD / "accessories" / acc_id, st)) for st, m in (per_state or {}).items() if m]
             log(f"  accessory {acc_id:14s} layers={len(have)} null={len(per_state) - len(have)} "
-                f"icon={'yes' if acc_id in icon_raw else 'no'}")
+                f"pages/layer={sorted(set(pages))} icon={'yes' if acc_id in icon_raw else 'no'}")
         log(f"  app icons: {'build/icons found' if (BUILD / 'icons').is_dir() else 'build/icons missing'}")
         return
 
@@ -372,8 +437,9 @@ def main():
             log(f"  {state:8s} skipped (no poster, no sheet)")
             continue
         states[state] = entry
-        log(f"  {state:8s} sheet={'yes' if entry['sheet'] else 'NO (poster only)':16s} {entry['bytes'] / 1024:7.1f} KB  "
-            f"{entry['frames']}f @ {entry['fps']} fps {'loop' if entry['loop'] else 'once'}")
+        pages = f"{len(entry['pages'])} page(s)" if entry["pages"] else "NO (poster only)"
+        log(f"  {state:8s} sheet={pages:16s} {entry['bytes'] / 1024:7.1f} KB  "
+            f"{entry['frames']}f @ {entry['fps']} fps {'loop' if entry['loop'] else 'once'}, poster frame {entry['posterFrame']}")
     accessories = export_accessories(acc_raw, errors)
     icons = export_icons(icon_raw, list(accessories), errors)
     if "neutral" not in states:
@@ -381,11 +447,12 @@ def main():
 
     make_glow(ASSETS / "glow.png")
     keep = {f"posters/{s}.webp" for s in states}
-    keep |= {e["sheet"] for e in states.values() if e["sheet"]}
+    for e in states.values():
+        keep |= set(e["pages"])
     for per in accessories.values():
         for a in per.values():
             if a:
-                keep |= {a["sheet"], a["poster"]}
+                keep |= {*a["pages"], a["poster"]}
     keep |= {i["path"] for i in icons.values()}
     prune(keep)
     write_manifest_js(states, accessories, icons)
@@ -395,8 +462,8 @@ def main():
     layers = [a for per in accessories.values() for a in per.values()]
     total = (sum(e["bytes"] for e in states.values()) + sum(a["bytes"] for a in layers if a)
              + sum(i["bytes"] for i in icons.values()))
-    log(f"wrote {MANIFEST_JS.relative_to(ROOT)}: {len(states)} states, "
-        f"{sum(1 for e in states.values() if e['sheet'])} sheets, {sum(1 for a in layers if a)} accessory layers "
+    log(f"wrote {rel(MANIFEST_JS)}: {len(states)} states, "
+        f"{sum(len(e['pages']) for e in states.values())} cat pages, {sum(1 for a in layers if a)} accessory layers "
         f"({sum(1 for a in layers if a is None)} null), {len(icons)} shop icons, {total / 1024 / 1024:.2f} MB")
     if errors:
         log("PROBLEMS:")
