@@ -1,20 +1,11 @@
+import { catManifest } from '../assets/catManifest';
+
+// Shop card icons are the 256 px 3D renders exported by art/cat3d/export_to_mobile.py (catManifest.icons).
 export const SHOP_ITEM_ASSETS = {
-  bow: {
-    image: require('../../assets/shopping/tie.png'),
-    previewStyle: { width: 54, height: 36, left: 21, top: 52 },
-  },
-  medal: {
-    image: require('../../assets/shopping/medal.png'),
-    previewStyle: { width: 50, height: 36, left: 23, top: 53 },
-  },
-  party_hat: {
-    image: require('../../assets/shopping/partyhat.png'),
-    previewStyle: { width: 48, height: 42, left: 24, top: -3 },
-  },
-  gold_necklace: {
-    image: require('../../assets/shopping/gold.png'),
-    previewStyle: { width: 60, height: 60, left: 18, top: 39 },
-  },
+  bow: { image: catManifest.icons.bow },
+  medal: { image: catManifest.icons.medal },
+  party_hat: { image: catManifest.icons.party_hat },
+  gold_necklace: { image: catManifest.icons.gold_necklace },
 };
 
 export const SHOP_ITEMS = [
@@ -54,6 +45,5 @@ export function mergeShopItemWithAssets(item) {
   return {
     ...item,
     image: assets.image ?? null,
-    previewStyle: assets.previewStyle ?? null,
   };
 }

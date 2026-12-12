@@ -18,7 +18,7 @@ export const createStyles = (colors) => StyleSheet.create({
   itemCard: { width: '47.5%', minHeight: 300, padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   premiumCard: { borderColor: colors.accentBorder, borderWidth: 2 },
   premiumLabel: { ...typography.caption, color: colors.warningText, fontWeight: '800', textAlign: 'center', marginBottom: spacing.xs },
-  itemVisual: { height: 78, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, backgroundColor: colors.primaryLight },
+  itemVisual: { height: 92, alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, backgroundColor: colors.primaryLight },
   itemImage: { width: '94%', height: '94%' },
   itemName: { ...typography.subtitle, color: colors.textPrimary, marginTop: spacing.md },
   itemDescription: { ...typography.caption, color: colors.textSecondary, marginTop: spacing.xs, flexGrow: 1 },

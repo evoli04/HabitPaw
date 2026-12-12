@@ -5,7 +5,7 @@ Headless Blender pipeline: Rodin GLB -> cleaned, rigged, textured cat -> state p
 - Blender 5.3.1 (Python 3.14, Pillow and numpy are available inside Blender's Python). Headless only, one Blender
   process at a time. No network, no paid API.
 - Inputs (read-only): `source/cat_rodin25fast.glb`, `source/cat_source_white.png`; the 2D reference
-  `mobile/assets/cats/cat.png` is only read for the comparison image.
+  `source/cat_source_white.png` (made from the old 2D `cat.png`, now removed from the app) is only read for the comparison image.
 - Everything generated goes to `build/` (git-ignored). Stages are saved as `build/stageNN_*.blend`; every script loads the
   previous stage and overwrites its own outputs, so any stage can be re-run alone.
 

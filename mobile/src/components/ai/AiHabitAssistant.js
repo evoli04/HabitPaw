@@ -265,7 +265,7 @@ export default function AiHabitAssistant() {
                       <CatCharacter
                         mood="peek"
                         sizeDp={148}
-                        accessory={null}
+                        glow={false}
                         accessibilityLabel="Meraklı HabitPaw kedisi"
                         style={styles.catPeekImage}
                       />

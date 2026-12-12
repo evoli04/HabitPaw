@@ -44,15 +44,17 @@ function FadeInLayer({ fade, ready, seq, onDone, children }) {
  * - `mood`: neutral | sad | sleepy | happy | excited | peek (legacy names such as sleeping / celebrating still map).
  * - `size`: 'small' (88 dp) | 'large' (responsive), `prominent` for the Home hero, `sizeDp` for an exact size.
  * - `animated={false}`, reduced motion, or a cat of 120 dp or less: still poster only, no sheet is loaded.
+ * - `glow={false}`: no dark-theme glow (for cats shown through a clipping window, where the glow would show a hard edge).
  * - `reactionKey`: every increase plays the one-shot `cheer`, then the mood loop resumes.
- * - `accessory`: shop item id; defaults to the equipped item. A 3D accessory layer is drawn only when the manifest
- *   has one for the current state, otherwise nothing is drawn.
+ * - `accessory`: shop item id; defaults to the equipped item. The 3D accessory layer of the current state is drawn above
+ *   the cat on the same frame clock (poster mode: the accessory poster); a state without a layer (`null`) draws nothing.
  * Works without ThemeProvider / ShopProvider / navigation (ErrorBoundary renders it from outside the providers).
  */
 function CatCharacter({
   mood = 'neutral',
   size = 'large',
   animated = true,
+  glow = true,
   prominent = false,
   reactionKey = 0,
   accessory,
@@ -113,7 +115,9 @@ function CatCharacter({
     setStack({
       id: targetId,
       state: targetState,
-      previous: posterOnly ? null : { state: stack.state, seq: stack.seq },
+      // A change that lands while the previous one is still fading (mood change and cheer in the same frame) keeps the
+      // older, fully visible layer underneath and drops the half-faded one; stacking it would leave a blank gap.
+      previous: posterOnly ? null : (stack.previous ?? { state: stack.state, seq: stack.seq }),
       seq: stack.seq + 1,
     });
   }
@@ -127,7 +131,7 @@ function CatCharacter({
     ? [{ ...stack.previous, role: 'previous' }, { state: stack.state, seq: stack.seq, role: 'current' }]
     : [{ state: stack.state, seq: stack.seq, role: 'current' }];
   const showStars = !customSize && size !== 'small' && (baseState === 'happy' || baseState === 'excited');
-  const showGlow = isDark && catSize >= GLOW_MIN_DP && Boolean(catManifest.glow);
+  const showGlow = glow && isDark && catSize >= GLOW_MIN_DP && Boolean(catManifest.glow);
 
   return (
     <View

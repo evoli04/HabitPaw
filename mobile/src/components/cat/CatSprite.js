@@ -88,7 +88,9 @@ function useSpriteClock({ frames, fps, loop, startFrame, active, onEnd }) {
  *   immediately, with the poster; one-shots: when the sheet is loaded, failed, or in poster mode).
  * - `paused` freezes the clock (unfocused screen, app in background, layer being faded out).
  * - `accessoryId` adds the accessory layer for this state from `catManifest.accessories[id][state]`, positioned by its
- *   bbox and driven by the same frame clock. Without such a layer nothing is drawn.
+ *   bbox (512 px cat frame space, scaled by size / 512) above the cat and driven by the same frame clock. In poster mode
+ *   the accessory's own poster is drawn instead. A `null` / missing layer (e.g. most accessories in `peek`) draws nothing.
+ *   The clock waits for the accessory sheet too, so cat and accessory never run out of step.
  */
 function CatSprite({ state, size, posterOnly = false, paused = false, accessoryId = null, onEnd, onReady, style }) {
   const entry = catManifest.states[state] ?? catManifest.states.neutral;
@@ -96,19 +98,23 @@ function CatSprite({ state, size, posterOnly = false, paused = false, accessoryI
   const [sheetReady, setSheetReady] = useState(false);
   const [sheetFailed, setSheetFailed] = useState(false);
   const [posterHidden, setPosterHidden] = useState(false);
+  // Outcome of the accessory sheet for one accessory id: it either loaded or failed (then its poster stays).
+  const [accessoryLoad, setAccessoryLoad] = useState({ id: null, failed: false });
   const usingSheet = !posterOnly && Boolean(entry.sheet) && !sheetFailed;
   const startFrame = entry.loop ? entry.posterFrame : 0;
+  const accessorySettled = !accessory || accessoryLoad.id === accessoryId;
+  const accessorySheetFailed = accessoryLoad.id === accessoryId && accessoryLoad.failed;
+  const accessoryUsingSheet = Boolean(accessory) && usingSheet && !accessorySheetFailed;
+  const sheetsReady = sheetReady && (!usingSheet || accessorySettled);
 
   const frame = useSpriteClock({
     frames: entry.frames,
     fps: entry.fps,
     loop: entry.loop,
     startFrame,
-    active: usingSheet && sheetReady && !paused,
+    active: usingSheet && sheetsReady && !paused,
     onEnd,
   });
-  // Poster-only accessories hold the poster frame.
-  const stillFrame = useSharedValue(entry.posterFrame);
 
   useEffect(() => {
     if (!usingSheet) {
@@ -116,12 +122,12 @@ function CatSprite({ state, size, posterOnly = false, paused = false, accessoryI
       setPosterHidden(false);
       return undefined;
     }
-    if (!sheetReady) return undefined;
+    if (!sheetsReady) return undefined;
     const timer = setTimeout(() => setPosterHidden(true), POSTER_HIDE_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [usingSheet, sheetReady]);
+  }, [usingSheet, sheetsReady]);
 
-  const ready = entry.loop || !usingSheet || sheetReady;
+  const ready = entry.loop || !usingSheet || sheetsReady;
   useEffect(() => {
     if (ready) onReady?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -132,11 +138,18 @@ function CatSprite({ state, size, posterOnly = false, paused = false, accessoryI
     setSheetFailed(true);
     if (!entry.loop) onEnd?.();
   }, [entry.loop, onEnd]);
+  const handleAccessoryLoad = useCallback(() => setAccessoryLoad({ id: accessoryId, failed: false }), [accessoryId]);
+  const handleAccessoryError = useCallback(() => setAccessoryLoad({ id: accessoryId, failed: true }), [accessoryId]);
 
   const k = size / entry.cell;
   const accessoryBox = accessory
     ? { left: accessory.bbox[0] * k, top: accessory.bbox[1] * k, width: accessory.bbox[2] * k, height: accessory.bbox[3] * k }
     : null;
+
+  // The accessory poster follows the cat poster rule (hidden once the sheet plays; a one-shot poster is a mid-jump pose,
+  // so it stays hidden while the sheet loads) but only after the accessory sheet itself has loaded.
+  const accessoryPosterHidden =
+    accessoryUsingSheet && (entry.loop ? posterHidden && accessoryLoad.id === accessoryId : true);
 
   return (
     <View pointerEvents="none" style={[{ width: size, height: size }, style]}>
@@ -160,13 +173,23 @@ function CatSprite({ state, size, posterOnly = false, paused = false, accessoryI
         />
       ) : null}
       {accessoryBox ? (
+        <Image
+          source={accessory.poster}
+          resizeMode="stretch"
+          fadeDuration={0}
+          style={[styles.layer, accessoryBox, accessoryPosterHidden && styles.hidden]}
+        />
+      ) : null}
+      {accessoryBox && accessoryUsingSheet ? (
         <SheetLayer
-          frame={usingSheet ? frame : stillFrame}
+          frame={frame}
           source={accessory.sheet}
           cols={accessory.cols}
           rows={accessory.rows}
           width={accessoryBox.width}
           height={accessoryBox.height}
+          onLoad={handleAccessoryLoad}
+          onError={handleAccessoryError}
           style={[styles.layer, { left: accessoryBox.left, top: accessoryBox.top }]}
         />
       ) : null}

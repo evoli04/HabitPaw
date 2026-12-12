@@ -13,6 +13,9 @@ import { useAppTheme } from '../../hooks/useAppTheme';
 import { feedback } from '../../services/feedback';
 import { createStyles } from './ShopScreen.styles';
 
+// Big enough to run the animated sheet, so the equipped accessory is visible on the cat.
+const HERO_CAT_DP = 150;
+
 export default function ShopScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -183,7 +186,7 @@ export default function ShopScreen() {
                 <Text style={styles.heroTitle}>Paw’ın Gardırobu</Text>
                 <Text style={styles.heroText}>Alışkanlıklarını tamamla, coin kazan ve Paw’ı süsle.</Text>
                 <View style={styles.catStage}>
-                  <CatCharacter mood="happy" size="small" accessory={equippedItem?.id ?? null} />
+                  <CatCharacter mood="happy" sizeDp={HERO_CAT_DP} accessory={equippedItem?.id ?? null} />
                 </View>
                 <Text style={styles.equippedLabel}>
                   {equippedItem ? `${equippedItem.name} kuşanıldı` : 'Henüz bir aksesuar kuşanılmadı'}

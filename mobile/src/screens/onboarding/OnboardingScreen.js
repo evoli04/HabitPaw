@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { catManifest } from '../../assets/catManifest';
 import CatCharacter from '../../components/cat/CatCharacter';
 import AppBackground from '../../components/common/AppBackground';
 import AppButton from '../../components/common/AppButton';
@@ -35,10 +36,10 @@ const MOODS = [
 ];
 
 const ACCESSORIES = [
-  { label: 'Papyon', image: require('../../../assets/shopping/tie.png') },
-  { label: 'Madalya', image: require('../../../assets/shopping/medal.png') },
-  { label: 'Parti Şapkası', image: require('../../../assets/shopping/partyhat.png') },
-  { label: 'Altın Kolye', image: require('../../../assets/shopping/gold.png') },
+  { label: 'Papyon', image: catManifest.icons.bow },
+  { label: 'Madalya', image: catManifest.icons.medal },
+  { label: 'Parti Şapkası', image: catManifest.icons.party_hat },
+  { label: 'Altın Kolye', image: catManifest.icons.gold_necklace },
 ];
 
 export default function OnboardingScreen({ navigation }) {
