@@ -110,10 +110,51 @@ def apply_state(name):
     POSES[name]()
 
 
-# ----- neutral idle loop (16 frames, every channel periodic with period 16: frame 16 == frame 0)
+# ----- neutral idle loop (periodic: frame n == frame 0). Written for LOOP_N = 16 frames; every frame-based table is
+# expressed in that 16-frame "reference" coordinate u = f * 16 / n, so the loop can be sampled with any n (stage 9: 32).
 LOOP_N = 16
-BLINK = {6: "half", 7: "closed", 8: "half"}     # 3 frames at 10 fps = 0.3 s
+BLINK = {6: "half", 7: "closed", 8: "half"}     # reference frames at 10 fps = 0.3 s (u in [6, 9))
 EAR_TWITCH = {10: 0.55, 11: 1.0, 12: 0.45}      # the ear_r flicks once per loop
+
+
+def _slope(keys, j):
+    if j <= 0 or j >= len(keys) - 1:
+        return 0.0
+    d0 = (keys[j][1] - keys[j - 1][1]) / (keys[j][0] - keys[j - 1][0])
+    d1 = (keys[j + 1][1] - keys[j][1]) / (keys[j + 1][0] - keys[j][0])
+    if d0 * d1 <= 0.0:
+        return 0.0
+    return 2.0 * d0 * d1 / (d0 + d1)          # harmonic mean: monotone, no overshoot
+
+
+def hermite(keys, f):
+    """keys: [(x, value)] ascending. Monotone cubic Hermite (PCHIP-like), flat outside the range."""
+    if f <= keys[0][0]:
+        return keys[0][1]
+    if f >= keys[-1][0]:
+        return keys[-1][1]
+    i = 0
+    while not (keys[i][0] <= f <= keys[i + 1][0]):
+        i += 1
+    (x0, y0), (x1, y1) = keys[i], keys[i + 1]
+    h = x1 - x0
+    m0, m1 = _slope(keys, i) * h, _slope(keys, i + 1) * h
+    u = (f - x0) / h
+    return ((2 * u ** 3 - 3 * u ** 2 + 1) * y0 + (u ** 3 - 2 * u ** 2 + u) * m0
+            + (-2 * u ** 3 + 3 * u ** 2) * y1 + (u ** 3 - u ** 2) * m1)
+
+
+def pulse_curve(u, table):
+    """Smooth version of a per-frame pulse table {reference frame: weight}: monotone Hermite through the table
+    (0 one frame before the first and one after the last entry). At integer u it returns exactly the table value."""
+    ks = sorted(table)
+    keys = [(ks[0] - 1, 0.0)] + [(k, table[k]) for k in ks] + [(ks[-1] + 1, 0.0)]
+    return hermite(keys, u)
+
+
+def table_state(u, table, default="open"):
+    """Discrete state table {reference frame: state}: the state of the reference frame that contains u."""
+    return table.get(int(math.floor(u + 1e-9)), default)
 
 
 def pose_neutral_loop(f, n=LOOP_N):
@@ -121,6 +162,7 @@ def pose_neutral_loop(f, n=LOOP_N):
     reset_pose()
     set_raised_arms(False)
     t = f / float(n)
+    u = f * LOOP_N / float(n)
     s = math.sin(2 * math.pi * t)
     c = math.cos(2 * math.pi * t)
     # breathing: chest swells, head rides up a hair, belly follows with a lag
@@ -132,8 +174,8 @@ def pose_neutral_loop(f, n=LOOP_N):
     for i, (a, ph) in enumerate(((2.0, 0.0), (5.0, 0.6), (9.0, 1.2), (13.0, 1.8))):
         set_rot("tail%d" % (i + 1), rx=0.35 * a * math.sin(2 * math.pi * t - ph - 0.8), rz=a * math.sin(2 * math.pi * t - ph))
     # ear twitch (one ear, short)
-    set_rot("ear_r", ry=-16.0 * EAR_TWITCH.get(f, 0.0))
+    set_rot("ear_r", ry=-16.0 * pulse_curve(u, EAR_TWITCH))
     set_rot("ear_l", ry=1.2 * s)
-    eyes = BLINK.get(f, "open")
+    eyes = table_state(u, BLINK)
     set_expression(eyes, "smile")
     return eyes

@@ -7,6 +7,11 @@ Conventions (see poses_lib / rig_lib): angles in degrees, world-axis rotations; 
 Every periodic state uses only sin/cos of 2*pi*t*k (k integer) so frame N == frame 0 and the loop is seamless; ease in /
 out comes from the sinusoids. `cheer` is a one-shot built from key poses (monotone cubic Hermite, no overshoot between
 equal keys) plus an analytic parabola for the jump.
+
+Frame count is a parameter (stage 9 uses 32 frames: 20 fps for the 10 fps states, 24 fps for 12 fps ones). Everything that
+was authored per frame at 16 frames (pulse tables, blink frames, key frames, the cheer settle) lives in the 16-frame
+REFERENCE coordinate `u = f * REF_N / n` and is evaluated smoothly there, so the same motion is simply sampled twice as often
+(at even frames of n = 32 every state returns the old 16-frame pose, except the softened sleepy head recovery and the cheer settle).
 """
 import math
 import os
@@ -14,9 +19,15 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rig_lib import reset_pose, set_rot, set_loc, set_scale, set_raised_arms
 from materials_lib import set_expression
-from poses_lib import pose_neutral_loop, PEEK_ROOT
+from poses_lib import pose_neutral_loop, PEEK_ROOT, hermite, pulse_curve, table_state
 
 TAU = 2.0 * math.pi
+REF_N = 16                      # frame count the motion tables were authored for
+
+
+def ref_u(f, n):
+    """Frame f of an n-frame state -> reference coordinate (0..REF_N)."""
+    return f * REF_N / float(n)
 TAIL = ("tail1", "tail2", "tail3", "tail4")
 
 
@@ -71,41 +82,9 @@ def apply_pose(p):
     set_expression(p["eyes"], p["mouth"])
 
 
-def pulse(f, table):
-    """table {frame: weight}: weight of a short flick at that frame (0 elsewhere)."""
-    return table.get(f, 0.0)
-
-
 # ---------------------------------------------------------------------------------------------------------------------
-# interpolation for key-framed (non periodic) motion
+# interpolation for key-framed (non periodic) motion (hermite / pulse_curve / table_state live in poses_lib)
 # ---------------------------------------------------------------------------------------------------------------------
-def _slope(keys, j):
-    if j <= 0 or j >= len(keys) - 1:
-        return 0.0
-    d0 = (keys[j][1] - keys[j - 1][1]) / (keys[j][0] - keys[j - 1][0])
-    d1 = (keys[j + 1][1] - keys[j][1]) / (keys[j + 1][0] - keys[j][0])
-    if d0 * d1 <= 0.0:
-        return 0.0
-    return 2.0 * d0 * d1 / (d0 + d1)          # harmonic mean: monotone, no overshoot
-
-
-def hermite(keys, f):
-    """keys: [(frame, value)] ascending. Monotone cubic Hermite (PCHIP-like), flat outside the range."""
-    if f <= keys[0][0]:
-        return keys[0][1]
-    if f >= keys[-1][0]:
-        return keys[-1][1]
-    i = 0
-    while not (keys[i][0] <= f <= keys[i + 1][0]):
-        i += 1
-    (x0, y0), (x1, y1) = keys[i], keys[i + 1]
-    h = x1 - x0
-    m0, m1 = _slope(keys, i) * h, _slope(keys, i + 1) * h
-    u = (f - x0) / h
-    return ((2 * u ** 3 - 3 * u ** 2 + 1) * y0 + (u ** 3 - 2 * u ** 2 + u) * m0
-            + (-2 * u ** 3 + 3 * u ** 2) * y1 + (u ** 3 - u ** 2) * m1)
-
-
 def periodic_hermite(keys, f, n):
     """Same on a cycle of n frames: keys are tiled (-n, 0, +n) so the curve is C1 across the seam."""
     tiled = [(x - n, y) for x, y in keys] + list(keys) + [(x + n, y) for x, y in keys]
@@ -145,21 +124,22 @@ def keyed_poses(keys, f):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# sad (10 fps, 16 frames, loop): slow breath, head slowly bobs, ears droop with one small twitch, low slow tail,
+# sad (20 fps, 32 frames, loop; tables in 16-frame reference frames): slow breath, head slowly bobs, ears droop with one small twitch, low slow tail,
 # half-lidded sad eyes with one slow blink
 # ---------------------------------------------------------------------------------------------------------------------
 SAD_BLINK = {12: "half", 13: "closed", 14: "half"}
 SAD_EAR_TWITCH = {9: 0.45, 10: 1.0, 11: 0.4}
 
 
-def sad_loop(f, n=16):
+def sad_loop(f, n=32):
     t = f / float(n)
+    u = ref_u(f, n)
     s = math.sin(TAU * t)
     p = new_pose()
     # base = approved poster pose (poses_lib.pose_sad)
     rot(p, "neck", 4.0 + 0.7 * math.sin(TAU * t - 0.5), 0, 0)
     rot(p, "head", 15.0 + 2.4 * math.sin(TAU * t - 0.5), -6.0 + 1.6 * math.sin(TAU * t + 0.9), 1.6 * math.sin(TAU * t - 1.2))
-    tw = pulse(f, SAD_EAR_TWITCH)
+    tw = pulse_curve(u, SAD_EAR_TWITCH)
     rot(p, "ear_l", 0, -14.0 + 1.2 * s, 0)
     rot(p, "ear_r", 0, 14.0 - 11.0 * tw - 1.0 * s, 0)
     for i, (a, ph) in enumerate(((1.5, 0.0), (3.0, 0.5), (4.5, 1.0), (6.0, 1.5))):
@@ -169,22 +149,27 @@ def sad_loop(f, n=16):
     scl(p, "body", 1.02, 1.02, 0.96 + 0.006 * math.sin(TAU * t - 0.6))
     scl(p, "chest", 1.0 + 0.008 * s, 1.0 + 0.008 * s, 0.97 + 0.02 * s)
     loc(p, "neck", 0, 0, 0.004 * s)
-    p["eyes"] = SAD_BLINK.get(f, "sad")
+    p["eyes"] = table_state(u, SAD_BLINK, "sad")
     p["mouth"] = "smile"
     return p
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# sleepy (10 fps, 16 frames, loop): eyes closed, the head slowly sinks, snaps back up a bit and settles; deep slow breath
+# sleepy (20 fps, 32 frames, loop): eyes closed, the head slowly sinks, snaps back up a bit and settles; deep slow breath
 # ---------------------------------------------------------------------------------------------------------------------
-SLEEPY_NOD = [(0, 24.0), (9, 32.0), (12, 19.5), (14, 22.5)]       # head pitch keys (degrees, + = down), periodic
+# head pitch keys (degrees, + = down), periodic, in reference frames. Task 48: the recovery used to be a 3-frame snap
+# (9 -> 12) that pitched the head up in 0.3 s; now it starts a half frame later, lands later and settles more slowly
+# (about 4 reference frames instead of 3), and the ear flick follows a smooth curve instead of switching off at f15.
+SLEEPY_NOD = [(0, 24.0), (9.5, 32.0), (13.0, 19.5), (15.0, 22.5)]
+SLEEPY_SNAP = [(0, 0.0), (9.5, 0.0), (13.0, 1.0), (15.2, 0.3)]      # ear flick weight (periodic), 0 at the top of the nod
 
 
-def sleepy_loop(f, n=16):
+def sleepy_loop(f, n=32):
     t = f / float(n)
+    u = ref_u(f, n)
     s = math.sin(TAU * t)
-    pitch = periodic_hermite(SLEEPY_NOD, f, n)
-    snap = max(0.0, min(1.0, (32.0 - pitch) / 12.5)) * (1.0 if 9 <= f % n <= 14 else 0.0)   # 0..1 while the head is recovering
+    pitch = periodic_hermite(SLEEPY_NOD, u, REF_N)
+    snap = periodic_hermite(SLEEPY_SNAP, u, REF_N)
     p = new_pose()
     rot(p, "neck", 6.0 + 0.28 * (pitch - 24.0), 6.0, 0)
     rot(p, "head", pitch, -10.0 + 1.4 * math.sin(TAU * t + 0.4), 1.5 * math.sin(TAU * t - 0.8))
@@ -203,9 +188,9 @@ def sleepy_loop(f, n=16):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# happy (10 fps, 16 frames, loop): ^ ^ eyes + open mouth, head tilts side to side, tail wags, small bouncy breath
+# happy (20 fps, 32 frames, loop): ^ ^ eyes + open mouth, head tilts side to side, tail wags, small bouncy breath
 # ---------------------------------------------------------------------------------------------------------------------
-def happy_loop(f, n=16):
+def happy_loop(f, n=32):
     t = f / float(n)
     c1, s1 = math.cos(TAU * t), math.sin(TAU * t)
     b = 0.5 - 0.5 * math.cos(2 * TAU * t)            # two small bounces per loop (0 at frame 0)
@@ -228,9 +213,9 @@ def happy_loop(f, n=16):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# excited (12 fps, 16 frames, loop): paws up (raised-arm meshes), light bounce, paws pump, ears upright, fast tail wag
+# excited (24 fps, 32 frames, loop): paws up (raised-arm meshes), light bounce, paws pump, ears upright, fast tail wag
 # ---------------------------------------------------------------------------------------------------------------------
-def excited_loop(f, n=16):
+def excited_loop(f, n=32):
     t = f / float(n)
     c1, s1 = math.cos(TAU * t), math.sin(TAU * t)
     b = 0.5 + 0.5 * math.sin(2 * TAU * t)           # two hops per loop, frame 0 half way up
@@ -257,15 +242,16 @@ def excited_loop(f, n=16):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# cheer (12 fps, 16 frames, ONE SHOT): sit -> crouch -> jump (peak inside the frame) -> land -> sit like `happy` frame 0
-#   f0 ready, f1 anticipation, f2 crouch (arms folded at the chest), f3 take-off, f4..f8 air (peak f5-f7), f9 touch-down,
-#   f10 squash, f11 rebound with arms folded again, f12 the model's own legs are back (settle), f13, f14 overshoot,
-#   f15 == happy_loop(0).
+# cheer (24 fps, 32 frames, ONE SHOT): sit -> crouch -> jump (peak inside the frame) -> land -> sit like `happy` frame 0
+#   Key frames are authored in 16-frame reference frames (u = f / 2 at 32 frames):
+#   u0 ready, u1 anticipation, u2 crouch (arms folded at the chest), u3 take-off, u4..u8 air (peak u5-u7), u9 touch-down,
+#   u10 squash, u11 rebound with arms folded again, u11..15.5 settle (the model's own legs are back from u12), end == happy_loop(0).
 # The separate arm meshes never hang down: they only exist while they are raised or folded at the chest (hanging, they
-# look like long white sticks), so the swap leg-pads <-> arm meshes happens at f2 and f12, inside the squash frames.
+# look like long white sticks), so the swap leg-pads <-> arm meshes happens at the crouch (u2 = f4) and at u12 (= f24),
+# inside the squash frames.
 # ---------------------------------------------------------------------------------------------------------------------
 CHEER_PEAK = 0.165
-CHEER_PEAK_FRAME = 6
+CHEER_PEAK_FRAME = 6                           # reference frame of the peak (frame 12 at 32 frames)
 FOLD = dict(arm=(-62.0, 14.0), paw=-45.0)      # excited pose: paws held in front of the chest
 
 
@@ -351,31 +337,42 @@ def cheer_keys():
     return keys
 
 
-def cheer_loop(f, n=16):
+CHEER_SETTLE = [(11.0, 0.0), (12.0, 0.55), (13.0, 0.82), (14.2, 0.96), (15.5, 1.0)]   # weight towards happy frame 0
+CHEER_KEEP_ARMS = ("arm_l", "arm_r", "paw_l", "paw_r")
+
+
+def cheer_loop(f, n=32):
+    u = ref_u(f, n)
     keys = cheer_keys()
-    last = happy_loop(0)                         # final frame == happy's first frame
-    if f <= 11:
-        p = keyed_poses(keys, float(f))
+    last = happy_loop(0, n)                      # final frame == happy's first frame
+    if u <= 11.0 + 1e-9:
+        p = keyed_poses(keys, u)
     else:
-        # 12..14: the model's own legs are back, head tilt overshoots a hair, then exactly happy frame 0
+        # u 11..15.5: the model's own legs are back from u12, head tilt overshoots a hair, then exactly happy frame 0
         k11 = keys[-1][1]
-        w = {12: 0.55, 13: 0.82, 14: 0.96, 15: 1.0}[f]
+        w = hermite(CHEER_SETTLE, u)
         p = blend_poses(k11, last, w)
-        if f == 14:
-            add_rot(p, "head", 0, 1.2, 0)
-        p["raised"] = False
-        p["eyes"], p["mouth"] = "happy", "open"
-    # jump arc (parabola) between take-off f3 and touch-down f9
+        if u < 12.0 - 1e-9:
+            p["raised"] = True                   # still on the arm meshes: keep the paws folded at the chest
+            for b in CHEER_KEEP_ARMS:
+                p["rot"][b] = k11["rot"][b]
+        else:
+            p["raised"] = False
+        p["eyes"], p["mouth"] = ("happy", "open") if u >= 12.0 - 1e-9 else (k11["eyes"], k11["mouth"])
+        d = u - 14.0
+        if abs(d) < 1.5:
+            add_rot(p, "head", 0, 1.2 * (0.5 + 0.5 * math.cos(math.pi * d / 1.5)), 0)
+    # jump arc (parabola) between take-off u3 and touch-down u9
     z = 0.0
-    if 3 < f < 9:
-        u = (f - CHEER_PEAK_FRAME) / 3.0
-        z = CHEER_PEAK * (1.0 - u * u)
+    if 3.0 < u < 9.0:
+        v = (u - 6.0) / 3.0
+        z = CHEER_PEAK * (1.0 - v * v)
     loc(p, "root", 0, 0, z)
     return p
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# peek (10 fps, 16 frames, loop): corner peek (head + one paw), creeps a little in and out, ears twitch alternately,
+# peek (20 fps, 32 frames, loop): corner peek (head + one paw), creeps a little in and out, ears twitch alternately,
 # one blink, the paw waves slightly
 # ---------------------------------------------------------------------------------------------------------------------
 PEEK_BLINK = {7: "half", 8: "closed", 9: "half"}
@@ -383,8 +380,9 @@ PEEK_EAR_R = {2: 0.5, 3: 1.0, 4: 0.45}
 PEEK_EAR_L = {11: 0.5, 12: 1.0, 13: 0.45}
 
 
-def peek_loop(f, n=16):
+def peek_loop(f, n=32):
     t = f / float(n)
+    u = ref_u(f, n)
     s, c = math.sin(TAU * t), math.cos(TAU * t)
     p = new_pose()
     p["raised"] = True
@@ -394,38 +392,48 @@ def peek_loop(f, n=16):
     rot(p, "head", -4.0 + 1.6 * math.sin(TAU * t - 0.9), -12.0 + 2.0 * math.sin(TAU * t + 0.8), -14.0 + 3.0 * s)
     rot(p, "arm_r", -95.0 + 3.0 * math.sin(TAU * t - 0.4), 55.0, 0)
     rot(p, "paw_r", -20.0 + 9.0 * math.sin(2 * TAU * t - 0.3), 0, 0)
-    rot(p, "ear_r", 0, -6.0 - 20.0 * pulse(f, PEEK_EAR_R), 0)
-    rot(p, "ear_l", 0, 6.0 + 20.0 * pulse(f, PEEK_EAR_L), 0)
+    rot(p, "ear_r", 0, -6.0 - 20.0 * pulse_curve(u, PEEK_EAR_R), 0)
+    rot(p, "ear_l", 0, 6.0 + 20.0 * pulse_curve(u, PEEK_EAR_L), 0)
     scl(p, "chest", 1.0, 1.0, 1.0 + 0.012 * s)
-    p["eyes"] = PEEK_BLINK.get(f, "open")
+    p["eyes"] = table_state(u, PEEK_BLINK, "open")
     p["mouth"] = "smile"
     return p
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# registry: state -> (fps, frames, loop, posterFrame, pose function, motion summary)
+# registry. Every state is authored for REF_N = 16 frames at `fps16` (10 / 12 fps); `get_spec(state, frames)` resamples it to
+# any frame count at the same loop duration (32 frames -> 20 / 24 fps). `posterFrame` is given in reference frames too.
 # ---------------------------------------------------------------------------------------------------------------------
-def neutral_loop(f, n=16):
-    """Unchanged idle (poses_lib.pose_neutral_loop); it applies the pose itself, so return None."""
-    pose_neutral_loop(f)
+def neutral_loop(f, n=32):
+    """Idle of poses_lib.pose_neutral_loop; it applies the pose itself, so return None."""
+    pose_neutral_loop(f, n)
     return None
 
 
+FRAMES = 32                      # default frame count (2 pages of 4x4 cells of 512 px)
+PAGE = 16                        # cells per page (4 x 4)
 SPECS = {
-    "neutral": dict(fps=10, frames=16, loop=True, posterFrame=0, fn=neutral_loop),
-    "sad": dict(fps=10, frames=16, loop=True, posterFrame=0, fn=sad_loop),
-    "sleepy": dict(fps=10, frames=16, loop=True, posterFrame=0, fn=sleepy_loop),
-    "happy": dict(fps=10, frames=16, loop=True, posterFrame=0, fn=happy_loop),
-    "excited": dict(fps=12, frames=16, loop=True, posterFrame=0, fn=excited_loop),
-    "cheer": dict(fps=12, frames=16, loop=False, posterFrame=CHEER_PEAK_FRAME, fn=cheer_loop),
-    "peek": dict(fps=10, frames=16, loop=True, posterFrame=0, fn=peek_loop),
+    "neutral": dict(fps16=10, loop=True, poster16=0, fn=neutral_loop),
+    "sad": dict(fps16=10, loop=True, poster16=0, fn=sad_loop),
+    "sleepy": dict(fps16=10, loop=True, poster16=0, fn=sleepy_loop),
+    "happy": dict(fps16=10, loop=True, poster16=0, fn=happy_loop),
+    "excited": dict(fps16=12, loop=True, poster16=0, fn=excited_loop),
+    "cheer": dict(fps16=12, loop=False, poster16=CHEER_PEAK_FRAME, fn=cheer_loop),
+    "peek": dict(fps16=10, loop=True, poster16=0, fn=peek_loop),
 }
 ORDER = ("neutral", "sad", "sleepy", "happy", "excited", "cheer", "peek")
 
 
-def pose_frame(state, f):
-    """Pose the rig for frame f of `state` (applies it)."""
-    spec = SPECS[state]
-    p = spec["fn"](f, spec["frames"])
+def get_spec(state, frames=FRAMES):
+    """{fps, frames, loop, posterFrame, fn} of `state` sampled with `frames` frames (same duration as at 16 frames)."""
+    sp = SPECS[state]
+    fps = sp["fps16"] * frames / float(REF_N)
+    return dict(fps=int(round(fps)) if abs(fps - round(fps)) < 1e-9 else round(fps, 3), frames=frames, loop=sp["loop"],
+                posterFrame=int(round(sp["poster16"] * frames / float(REF_N))), fn=sp["fn"])
+
+
+def pose_frame(state, f, frames=FRAMES):
+    """Pose the rig for frame f (0..frames-1) of `state` (applies it)."""
+    p = SPECS[state]["fn"](f, frames)
     if p is not None:
         apply_pose(p)

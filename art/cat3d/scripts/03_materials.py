@@ -90,6 +90,19 @@ def label(img, text):
     d.text((12, 8), text, fill=(30, 30, 50, 255), font=f)
 
 
+def source_2d():
+    """The 2D reference (source/cat_source_white.png: the old 2D cat on opaque white; the app's mobile/assets/cats/cat.png no longer
+    exists). The white background is flood-filled from the corners to transparent (comparison image only)."""
+    im = Image.open(SRC_PNG).convert("RGB")
+    key = (255, 0, 255)
+    for corner in ((0, 0), (im.width - 1, 0), (0, im.height - 1), (im.width - 1, im.height - 1)):
+        ImageDraw.floodfill(im, corner, key, thresh=14)
+    out = im.convert("RGBA")
+    px = np.asarray(out).copy()
+    px[(px[..., 0] == 255) & (px[..., 1] == 0) & (px[..., 2] == 255), 3] = 0
+    return Image.fromarray(px, "RGBA")
+
+
 def compare(look_dir=BUILD):
     """Render the same rest pose with both looks and compose build/material_compare.png."""
     sc = bpy.context.scene
@@ -109,7 +122,7 @@ def compare(look_dir=BUILD):
     rows = []
     for bg in ((0xF7, 0xF6, 0xFC), (0x0F, 0x11, 0x20)):
         sheet = Image.new("RGB", (W * 3, W), bg)
-        src = Image.open(os.path.join(ROOT, "..", "..", "mobile", "assets", "cats", "cat.png")).convert("RGBA")
+        src = source_2d()
         # fit the 2D art to the sprite framing: alpha bbox height = 68% of the frame, feet at 92%
         bb = src.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox()
         src = src.crop(bb)

@@ -3,15 +3,17 @@
 Models: acc_lib.py (bow, medal, party hat, gold necklace; bone-weighted to neck / chest / head of the same rig).
 Layer render (design 4.1): same SpriteCam and poses as the cat sheets (loops_lib.pose_frame), the cat meshes are HOLDOUT
 (the part of an accessory that is behind the cat is cut away; the accessory is lit like the cat and may receive the cat's
-shadow, but it casts none onto the cat because the cat is not in the layer). Each accessory x state: 16 frames rendered at
-1024, Lanczos to 512 (premultiplied + colour bleed), cropped to the union alpha bbox of all 16 frames (4 px aligned),
-packed 4x4, WebP (quality 78, alpha_quality 90, method 6). A state where the accessory never shows (peek) gets `null`.
+shadow, but it casts none onto the cat because the cat is not in the layer). Each accessory x state: 32 frames (default,
+`--frames`) rendered at 1024, Lanczos to 512 (premultiplied + colour bleed), cropped to the union alpha bbox of ALL frames
+(4 px aligned, the same crop for every page), packed into 4x4 pages of w x h cells (frame f: page f // 16, cell f % 16,
+row-major: col = i % 4, row = i // 4), WebP (quality 78, alpha_quality 90, method 6). A state where the accessory never
+shows (peek) gets `null`.
 
     blender -b --factory-startup --python art/cat3d/scripts/10_accessories.py -- [--only bow,medal] [--states all|happy,...]
-                                                                                 [--samples 24] [--quality 78]
+                                                                                 [--frames 32] [--samples 24] [--quality 78]
                                                                                  [--no-layers] [--no-icons] [--no-contact]
 Outputs (art/cat3d/build/accessories/ ONLY; nothing else in build/ is read for writing):
-    <id>/<state>.webp, <id>/<state>_poster.webp    cropped layers (null in the manifest when never visible)
+    <id>/<state>_p0.webp, _p1.webp, <id>/<state>_poster.webp   cropped layer pages (null in the manifest when never visible)
     <id>/icon.png, <id>/icon.webp                  256 px store icon, 3/4 view, transparent
     manifest.json, report.json
     contact.png, contact_dark.png, contact_strips.png   check pages (cat from build/anim/frames + decoded WebP layers)
@@ -23,7 +25,7 @@ from cat_lib import *
 from render_lib import *
 from rig_lib import *
 from materials_lib import *
-from loops_lib import SPECS, ORDER, pose_frame
+from loops_lib import SPECS, ORDER, FRAMES, PAGE, get_spec, pose_frame
 from img_lib import *
 import acc_lib
 import numpy as np
@@ -32,13 +34,14 @@ from mathutils import Vector
 
 CELL = 512
 COLS = 4
+ROWS = 4
 ACC = os.path.join(BUILD, "accessories")
 WORK = os.path.join(ACC, "_work")
 ALPHA_THR = 2          # union bbox: any pixel with alpha >= this counts
-VISIBLE_MIN_PX = 40    # fewer pixels than this with alpha > 16 over all 16 frames = never visible (null)
+VISIBLE_MIN_PX = 40    # fewer pixels than this with alpha > 16 over all frames = never visible (null; 40 px at 16 frames, scaled with --frames)
 ICON = 256
 ICON_YAW = {"bow": -26.0, "medal": -16.0, "party_hat": -28.0, "gold_necklace": -16.0}   # camera yaw (deg) for the 3/4 store icons
-PEEK_MIN_RATIO = 0.40   # a layer counts as visible only if it shows >= 40 % of the pixels it shows in `neutral`
+PEEK_MIN_RATIO = 0.40   # a layer counts as visible only if it shows >= 40 % of the pixels it shows in `neutral` (a ratio: independent of the frame count)
 PNAMES = {"bow": "Papyon", "medal": "Madalya", "party_hat": "Parti sapkasi", "gold_necklace": "Altin kolye"}
 
 
@@ -73,7 +76,7 @@ def visible_pixels(frames):
 # ---------------------------------------------------------------------------------------------------------------------
 # layers
 # ---------------------------------------------------------------------------------------------------------------------
-def render_layers(objs, acc_ids, states, samples, quality, pquality):
+def render_layers(objs, acc_ids, states, samples, quality, pquality, nframes=FRAMES):
     acc_lib.set_holdout(True)
     manifest_acc = {}
     report = {}
@@ -86,40 +89,60 @@ def render_layers(objs, acc_ids, states, samples, quality, pquality):
         report[aid] = {}
         report_ref = old_report.get(aid, {})
         for st in states:
-            spec = SPECS[st]
+            spec = get_spec(st, nframes)
             n = spec["frames"]
+            npages = (n + PAGE - 1) // PAGE
             shutil.rmtree(raw, ignore_errors=True)
             os.makedirs(raw)
             times, small = [], []
             for f in range(n):
-                pose_frame(st, f)
+                pose_frame(st, f, n)
                 bpy.context.view_layer.update()
                 p = os.path.join(raw, "f%02d.png" % f)
                 times.append(render_to(p))
                 small.append(downscale(Image.open(p), CELL))
             shutil.rmtree(raw, ignore_errors=True)
             vis = visible_pixels(small)
-            ref = (report[aid].get("neutral") or report_ref.get("neutral") or {}).get("visible_px") if st != "neutral" else None
+            ref_rep = report[aid].get("neutral")
+            if ref_rep is None and (report_ref.get("neutral") or {}).get("frames") == n:     # only a report with the same frame count
+                ref_rep = report_ref["neutral"]
+            ref = (ref_rep or {}).get("visible_px") if st != "neutral" else None
             ratio = (vis / float(ref)) if ref else None
-            sp, pp = os.path.join(ACC, aid, st + ".webp"), os.path.join(ACC, aid, st + "_poster.webp")
-            if vis < VISIBLE_MIN_PX or (st == "peek" and ratio is not None and ratio < PEEK_MIN_RATIO):
+            pp = os.path.join(ACC, aid, st + "_poster.webp")
+            old_pages = [os.path.join(ACC, aid, st + ".webp")] + [os.path.join(ACC, aid, "%s_p%d.webp" % (st, k)) for k in range(8)]
+            for q in old_pages:                                                   # old layout / stale pages
+                if os.path.exists(q):
+                    os.remove(q)
+            if vis < max(1, int(round(VISIBLE_MIN_PX * n / float(PAGE)))) or (st == "peek" and ratio is not None and ratio < PEEK_MIN_RATIO):
                 manifest_acc[aid][st] = None
-                for q in (sp, pp):
-                    if os.path.exists(q):
-                        os.remove(q)
-                report[aid][st] = {"visible_px": vis, "visible_vs_neutral": None if ratio is None else round(ratio, 3), "null": True,
+                if os.path.exists(pp):
+                    os.remove(pp)
+                report[aid][st] = {"frames": n, "visible_px": vis, "visible_vs_neutral": None if ratio is None else round(ratio, 3), "null": True,
                                    "render_s": round(sum(times), 2)}
                 print("LAYER %-14s %-8s null (visible px %d)" % (aid, st, vis))
                 continue
             x, y, w, h = union_bbox(small)
-            sheet = Image.new("RGBA", (COLS * w, ((n + COLS - 1) // COLS) * h), (0, 0, 0, 0))
             crops = [im.crop((x, y, x + w, y + h)) for im in small]
-            for i, c in enumerate(crops):
-                sheet.alpha_composite(c, ((i % COLS) * w, (i // COLS) * h))
-            sheet.save(sp, "WEBP", quality=quality, alpha_quality=90, method=6)
+            pages, page_bytes, psnrs = [], [], []
+            for pg in range(npages):
+                sheet = Image.new("RGBA", (COLS * w, ROWS * h), (0, 0, 0, 0))
+                for k, c in enumerate(crops[pg * PAGE:(pg + 1) * PAGE]):
+                    sheet.alpha_composite(c, ((k % COLS) * w, (k // COLS) * h))
+                rel = "%s/%s_p%d.webp" % (aid, st, pg)
+                sp = os.path.join(ACC, rel)
+                sheet.save(sp, "WEBP", quality=quality, alpha_quality=90, method=6)
+                pages.append(rel)
+                page_bytes.append(os.path.getsize(sp))
+                back = Image.open(sp).convert("RGBA")
+                a0 = np.asarray(sheet).astype(np.float32)
+                b0 = np.asarray(back).astype(np.float32)
+                mk = a0[..., 3] > 128
+                mse = float(((a0[..., :3][mk] - b0[..., :3][mk]) ** 2).mean()) if mk.any() else 0.0
+                psnrs.append(10 * np.log10(255.0 ** 2 / max(mse, 1e-9)))
             pf = spec["posterFrame"]
             crops[pf].save(pp, "WEBP", quality=pquality, alpha_quality=90, method=6)
-            size, psize = os.path.getsize(sp), os.path.getsize(pp)
+            size, psize = sum(page_bytes), os.path.getsize(pp)
+            psnr = min(psnrs)
             # measurements: framing against the 512 frame (does the accessory touch an edge of the frame?)
             boxes = []
             for im in small:
@@ -129,25 +152,19 @@ def render_layers(objs, acc_ids, states, samples, quality, pquality):
             bx = [b for b in boxes if b]
             edge = {"top_px_min": min(b[1] for b in bx), "left_px_min": min(b[0] for b in bx),
                     "right_px_max": max(b[2] for b in bx), "bottom_px_max": max(b[3] for b in bx)}
-            back = Image.open(sp).convert("RGBA")
-            a0 = np.asarray(sheet).astype(np.float32)
-            b0 = np.asarray(back).astype(np.float32)
-            m = a0[..., 3] > 128
-            mse = float(((a0[..., :3][m] - b0[..., :3][m]) ** 2).mean()) if m.any() else 0.0
-            psnr = 10 * np.log10(255.0 ** 2 / max(mse, 1e-9))
             manifest_acc[aid][st] = {
-                "sheet": "%s/%s.webp" % (aid, st), "poster": "%s/%s_poster.webp" % (aid, st),
-                "frames": n, "cols": COLS, "rows": (n + COLS - 1) // COLS,
+                "pages": pages, "poster": "%s/%s_poster.webp" % (aid, st),
+                "frames": n, "cols": COLS, "rows": ROWS, "framesPerPage": PAGE,
                 "cell": [w, h], "cellW": w, "cellH": h,
                 "bbox": {"x": x, "y": y, "w": w, "h": h}, "space": CELL,
-                "posterFrame": pf, "bytes": size, "posterBytes": psize,
-                "sheetSize": [COLS * w, ((n + COLS - 1) // COLS) * h],
+                "posterFrame": pf, "bytes": size, "pageBytes": page_bytes, "posterBytes": psize,
+                "pageSize": [COLS * w, ROWS * h],
             }
-            report[aid][st] = {"visible_px": vis, "visible_vs_neutral": None if ratio is None else round(ratio, 3), "render_s": round(sum(times), 2), "psnr_db": round(float(psnr), 1),
+            report[aid][st] = {"frames": n, "visible_px": vis, "visible_vs_neutral": None if ratio is None else round(ratio, 3), "render_s": round(sum(times), 2), "psnr_db": round(float(psnr), 1),
                                "frame_edges": edge, "touches_frame_edge": bool(edge["top_px_min"] <= 0 or edge["left_px_min"] <= 0
                                                                               or edge["right_px_max"] >= CELL - 1 or edge["bottom_px_max"] >= CELL - 1)}
-            print("LAYER %-14s %-8s bbox %3d,%3d %3dx%3d  sheet %6d B  poster %5d B  psnr %.1f  top %d px"
-                  % (aid, st, x, y, w, h, size, psize, psnr, edge["top_px_min"]))
+            print("LAYER %-14s %-8s bbox %3d,%3d %3dx%3d  %d pages %6d B  poster %5d B  psnr %.1f  top %d px"
+                  % (aid, st, x, y, w, h, npages, size, psize, psnr, edge["top_px_min"]))
     return manifest_acc, report
 
 
@@ -224,16 +241,18 @@ def render_icons(objs, acc_ids, quality=90):
 # check pages
 # ---------------------------------------------------------------------------------------------------------------------
 def load_layer(manifest_acc, aid, st):
-    """Decode a WebP layer sheet back into 16 full-size (512) frames, or None."""
+    """Decode the WebP layer pages back into full-size (512) frames, or None."""
     m = manifest_acc.get(aid, {}).get(st)
     if not m:
         return None
-    sheet = Image.open(os.path.join(ACC, m["sheet"])).convert("RGBA")
+    pages = [Image.open(os.path.join(ACC, rel)).convert("RGBA") for rel in m["pages"]]
     w, h = m["cell"]
     x, y = m["bbox"]["x"], m["bbox"]["y"]
+    per = m.get("framesPerPage", PAGE)
     frames = []
     for i in range(m["frames"]):
-        cell = sheet.crop(((i % COLS) * w, (i // COLS) * h, (i % COLS) * w + w, (i // COLS) * h + h))
+        pg, k = divmod(i, per)
+        cell = pages[pg].crop(((k % COLS) * w, (k // COLS) * h, (k % COLS) * w + w, (k // COLS) * h + h))
         full = Image.new("RGBA", (CELL, CELL), (0, 0, 0, 0))
         full.alpha_composite(cell, (x, y))
         frames.append(full)
@@ -269,10 +288,11 @@ def roi_for(manifest_acc, aid, st, i, pad=1.0, minsize=190):
     return (int(cx - half), int(cy - half), int(cx + half), int(cy + half))
 
 
-def contact_pages(manifest_acc, acc_ids, states):
+def contact_pages(manifest_acc, acc_ids, states, nframes=FRAMES):
     cell = 340
     lab = 130
-    extras = [("cheer", 6, "cheer peak (f6) zoom"), ("happy", 4, "happy f4 zoom")]
+    ch, hp = get_spec("cheer", nframes)["posterFrame"], 4 * nframes // 16
+    extras = [("cheer", ch, "cheer peak (f%d) zoom" % ch), ("happy", hp, "happy f%d zoom" % hp)]
     ncol = len(states) + len(extras)
     for dark in (False, True):
         bg = "#0F1120" if dark else "#F7F6FC"
@@ -291,7 +311,7 @@ def contact_pages(manifest_acc, acc_ids, states):
             d.text((8, y + 34), PNAMES[aid], fill=sub, font=f_small)
             for c, st in enumerate(states):
                 layer = load_layer(manifest_acc, aid, st)
-                pf = SPECS[st]["posterFrame"]
+                pf = get_spec(st, nframes)["posterFrame"]
                 im = composite(st, pf, layer)
                 if layer is None:
                     d2 = ImageDraw.Draw(im)
@@ -306,10 +326,10 @@ def contact_pages(manifest_acc, acc_ids, states):
                 tile = im.resize((cell, cell), Image.LANCZOS)
                 page.alpha_composite(tile, (lab + (len(states) + c) * cell, y))
         page.convert("RGB").save(os.path.join(ACC, "contact_dark.png" if dark else "contact.png"))
-    # strips: zoomed crops of all 16 frames (happy and cheer) to see jitter / edge shift frame by frame
-    tile = 170
+    # strips: zoomed crops of all frames (happy, cheer, excited) to see jitter / edge shift frame by frame
+    tile = 110
     rows = [(aid, st) for aid in acc_ids for st in ("happy", "cheer", "excited")]
-    page = Image.new("RGBA", (lab + 16 * tile + 8, 24 + len(rows) * (tile + 4) + 4), "#F7F6FC")
+    page = Image.new("RGBA", (lab + nframes * tile + 8, 24 + len(rows) * (tile + 4) + 4), "#F7F6FC")
     d = ImageDraw.Draw(page)
     f_small = font(13)
     for r, (aid, st) in enumerate(rows):
@@ -319,7 +339,7 @@ def contact_pages(manifest_acc, acc_ids, states):
         layer = load_layer(manifest_acc, aid, st)
         if layer is None:
             continue
-        # one fixed zoom box per row: union of the accessory over the 16 frames (so motion is visible, not hidden by a moving box)
+        # one fixed zoom box per row: union of the accessory over all frames (so motion is visible, not hidden by a moving box)
         ys_all, xs_all = [], []
         for im in layer:
             a = alpha_arr(im) >= ALPHA_THR
@@ -332,7 +352,7 @@ def contact_pages(manifest_acc, acc_ids, states):
         cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
         cx, cy = min(max(cx, half), CELL - half), min(max(cy, half), CELL - half)
         box = (int(cx - half), int(cy - half), int(cx + half), int(cy + half))
-        for i in range(16):
+        for i in range(nframes):
             im = composite(st, i, layer).crop(box).resize((tile, tile), Image.LANCZOS)
             page.alpha_composite(im, (lab + i * tile, y))
             d.text((lab + i * tile + 3, y + 1), str(i), fill=(110, 110, 140, 255), font=f_small)
@@ -347,6 +367,7 @@ def main():
     pquality = opt(args, "--poster-quality", 80, int)
     only = opt(args, "--only", "all")
     sel = opt(args, "--states", "all")
+    nframes = opt(args, "--frames", FRAMES, int)
     acc_ids = list(acc_lib.ACC_IDS) if only == "all" else [s.strip() for s in only.split(",") if s.strip()]
     states = list(ORDER) if sel == "all" else [s.strip() for s in sel.split(",") if s.strip()]
     for a in acc_ids:
@@ -364,7 +385,7 @@ def main():
     icons = old.get("icons", {})
     report = json.load(open(rep_path)) if os.path.exists(rep_path) else {}
     if not flag(args, "--no-layers"):
-        m, r = render_layers(objs, acc_ids, states, samples, quality, pquality)
+        m, r = render_layers(objs, acc_ids, states, samples, quality, pquality, nframes)
         for aid in acc_ids:
             manifest_acc.setdefault(aid, {}).update(m[aid])
             report.setdefault(aid, {}).update(r[aid])
@@ -376,7 +397,7 @@ def main():
     ptotal = sum(v["posterBytes"] for a in manifest_acc.values() for v in a.values() if v)
     itotal = sum(v["webpBytes"] for v in icons.values())
     ordered_icons = {a: icons[a] for a in acc_lib.ACC_IDS if a in icons}
-    man = {"version": 1, "space": CELL, "cols": COLS, "order": list(ORDER), "accessories": manifest_acc, "icons": ordered_icons,
+    man = {"version": 2, "space": CELL, "cols": COLS, "rows": ROWS, "framesPerPage": PAGE, "frames": nframes, "order": list(ORDER), "accessories": manifest_acc, "icons": ordered_icons,
            "totals": {"sheetBytes": total, "posterBytes": ptotal, "iconWebpBytes": itotal,
                       "layers": sum(1 for a in manifest_acc.values() for v in a.values() if v),
                       "nullLayers": sum(1 for a in manifest_acc.values() for v in a.values() if v is None)}}
@@ -386,7 +407,7 @@ def main():
     json.dump(report, open(rep_path, "w"), indent=1)
     if not flag(args, "--no-contact") and os.path.isdir(os.path.join(BUILD, "anim", "frames")):
         have = [a for a in acc_lib.ACC_IDS if a in manifest_acc]
-        contact_pages(manifest_acc, have, list(ORDER))
+        contact_pages(manifest_acc, have, list(ORDER), nframes)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, "stage10_accessories.blend"), compress=True)
     print(json.dumps(man["totals"], indent=1))
 
