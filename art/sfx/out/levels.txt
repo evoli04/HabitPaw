@@ -1,0 +1,46 @@
+HabitPaw SFX levels  (44.1 kHz mono 16-bit; sample-peak ceiling -1.0 dBFS)
+LUFS = ungated whole-file K-weighted loudness (BS.1770 filter). RMS = whole-file RMS. crest = peak - RMS.
+
+file              dur s  peak dBFS  RMS dBFS    LUFS  crest dB        DC clips first  last  head dB  tail dB  GR dB
+complete_A        0.280      -2.98    -15.80  -15.40     12.82  0.000011     0     0     0    -13.7    -56.3    0.0
+complete_B        0.260      -4.48    -15.47  -15.73     10.99  0.000082     0     0     0    -15.6    -48.5    0.0
+complete_C        0.200      -5.03    -15.57  -15.63     10.54  0.000082     0     0     0     -9.8    -60.9    0.0
+coin_A            0.460      -1.51    -14.87  -12.33     13.36  0.000001     0     0     0    -15.0    -64.4    0.0
+coin_B            0.460      -2.44    -14.87  -12.33     12.43  0.000001     0     0     0    -17.7    -61.0    0.0
+coin_C            0.400      -1.25    -14.84  -12.37     13.59  0.000002     0     0     0    -15.6    -69.6    0.0
+streak_A          0.660      -1.00    -14.11  -13.17     13.11 -0.000001     0     0     0    -77.0    -52.4    2.4
+streak_B          0.640      -1.00    -14.10  -13.15     13.10 -0.000000     0     0     0    -30.1    -53.2    1.5
+streak_C          0.620      -1.00    -13.63  -13.58     12.63  0.000028     0     0     0    -17.2    -60.8    0.0
+badge_A           0.780      -1.61    -14.62  -12.58     13.01  0.000001     0     0     0    -18.1    -65.6    0.0
+badge_B           0.780      -1.78    -14.10  -13.10     12.33  0.000006     0     0     0    -19.3    -70.1    0.0
+badge_C           0.780      -2.35    -13.95  -13.25     11.61  0.000013     0     0     0    -16.1    -68.6    0.0
+celebrate_A       1.600      -1.00    -14.40  -12.91     13.40  0.000000     0     0     0    -23.2   -240.0    0.5
+celebrate_B       1.600      -1.00    -14.31  -12.90     13.31  0.000005     0     0     0    -23.4    -76.4    1.8
+celebrate_C       1.500      -1.00    -14.29  -12.96     13.29 -0.000033     0     0     0    -18.6    -74.2    0.2
+
+Loudness matching metric = mean of RMS dBFS and K-weighted LUFS (both columns are kept close).
+Without 'complete': RMS -14.87 .. -13.63 dBFS (1.24 dB spread), LUFS -13.58 .. -12.33 (1.26 dB), peaks -2.44 .. -1.00 dBFS.
+The 3 'complete' variants are 2 dB quieter on purpose (most frequently played), so their peaks sit at -3 .. -5 dBFS.
+GR dB = maximum limiter gain reduction used to reach the matched loudness at the -1 dBFS ceiling.
+head/tail dB = RMS of the first/last 10 ms (tail should be near silence: no clicks).
+first/last = first and last int16 sample (0 or +-1 expected).
+
+AAC .m4a (ffmpeg native aac, 80 kbps, mono)
+file              wav bytes  m4a bytes   ratio   m4a decoded peak dBFS
+complete_A            24740       3987     6.2                   -2.99
+complete_B            22976       3466     6.6                   -4.50
+complete_C            17684       3024     5.8                   -5.00
+coin_A                40616       5283     7.7                   -1.50
+coin_B                40616       5723     7.1                   -2.43
+coin_C                35324       4882     7.2                   -1.40
+streak_A              58256       7767     7.5                   -0.95
+streak_B              56492       7564     7.5                   -0.92
+streak_C              54728       7246     7.6                   -1.04
+badge_A               68840       9112     7.6                   -1.63
+badge_B               68840       8972     7.7                   -1.59
+badge_C               68840       9132     7.5                   -2.36
+celebrate_A          141164      17219     8.2                   -0.91
+celebrate_B          141164      17400     8.1                   -1.03
+celebrate_C          132344      16305     8.1                   -0.98
+TOTAL                972624     127082     7.7
+Note: AAC adds ~1024 samples of encoder priming (handled by the mp4 edit list in most players) and can overshoot the wav peak by a few tenths of a dB.
