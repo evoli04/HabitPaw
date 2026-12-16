@@ -219,7 +219,7 @@ export default function AiHabitAssistant() {
 
       <Modal visible={visible} transparent animationType="fade" onRequestClose={close}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior="padding"
           style={styles.modalRoot}
         >
           <Pressable
