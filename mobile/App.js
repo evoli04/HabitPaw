@@ -20,6 +20,7 @@ import { ShopProvider } from './src/contexts/ShopContext';
 import { ThemeProvider } from './src/contexts/ThemeContext';
 import { useAppTheme } from './src/hooks/useAppTheme';
 import { useAuth } from './src/hooks/useAuth';
+import { useDayRollover } from './src/hooks/useDayRollover';
 import { useOtaUpdates } from './src/hooks/useOtaUpdates';
 import RootNavigator from './src/navigation/RootNavigator';
 import {
@@ -52,7 +53,12 @@ function AppContent() {
     return <LoadingScreen message="Tema hazırlanıyor…" />;
   }
   return (
-    <PersistQueryClientProvider client={queryClient} persistOptions={queryPersistOptions}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={queryPersistOptions}
+      // The restored cache may be from another day: show it, then refetch.
+      onSuccess={() => queryClient.invalidateQueries()}
+    >
       <AuthProvider>
         <AppStatusWrapper isDark={isDark} />
       </AuthProvider>
@@ -62,6 +68,7 @@ function AppContent() {
 
 function AppStatusWrapper({ isDark }) {
   useOtaUpdates();
+  useDayRollover();
   const isOffline = useOfflineStatus();
   const appStateRef = useRef(AppState.currentState);
   const [appConfig, setAppConfig] = useState(null);
