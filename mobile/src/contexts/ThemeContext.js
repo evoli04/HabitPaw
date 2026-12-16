@@ -1,5 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
+import * as SystemUI from 'expo-system-ui';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { darkColors, lightColors } from '../theme/colors';
 
@@ -47,6 +48,14 @@ export function ThemeProvider({ children }) {
     ? systemColorScheme === 'dark' ? 'dark' : 'light'
     : preference;
   const isDark = resolvedScheme === 'dark';
+
+  // Keeps the native root view (visible behind transitions and the keyboard) in step with the in-app theme.
+  useEffect(() => {
+    if (themeInitializing) return;
+    SystemUI.setBackgroundColorAsync((isDark ? darkColors : lightColors).background).catch((error) => {
+      if (__DEV__) console.warn('Arka plan rengi ayarlanamadı.', error.message);
+    });
+  }, [isDark, themeInitializing]);
 
   const value = useMemo(
     () => ({
