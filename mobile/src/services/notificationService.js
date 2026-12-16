@@ -8,6 +8,7 @@ import {
   planHabit,
   planStreakRisk,
 } from '../utils/reminderPlan';
+import { createSerialQueue } from '../utils/serialQueue';
 import { formatReminderTime } from '../utils/timeUtils';
 
 const CHANNEL_ID = 'habit-reminders';
@@ -17,6 +18,9 @@ const STREAK_RISK_ID = 'habitpaw-streak-risk';
 export const STREAK_REMINDER_PREF_KEY = 'habitpaw_streak_reminder_enabled';
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 let handlerConfigured = false;
+// Every change to habit reminders goes through this queue. Overlapping runs (save screen + home refresh)
+// would otherwise both schedule, and only the last stored ids could ever be cancelled.
+const enqueue = createSerialQueue();
 
 function getNotifications() {
   if (isExpoGo) return null;
@@ -57,7 +61,11 @@ async function ensurePermission() {
   return requested.status === 'granted';
 }
 
-export async function cancelHabitReminder(habitId) {
+export function cancelHabitReminder(habitId) {
+  return enqueue(() => cancelStoredReminder(habitId));
+}
+
+async function cancelStoredReminder(habitId) {
   const key = storageKey(habitId);
   const stored = await AsyncStorage.getItem(key).catch(() => null);
   const Notifications = getNotifications();
@@ -81,7 +89,11 @@ export async function cancelHabitReminder(habitId) {
   }
 }
 
-export async function cancelAllHabitReminders() {
+export function cancelAllHabitReminders() {
+  return enqueue(cancelEverything);
+}
+
+async function cancelEverything() {
   try {
     const keys = await AsyncStorage.getAllKeys();
     const notificationKeys = keys.filter((key) => key.startsWith(NOTIFICATION_KEY_PREFIX));
@@ -154,11 +166,15 @@ async function scheduleHabit(Notifications, habit, time, rotate) {
   return true;
 }
 
-export async function syncHabitReminder(habit) {
+export function syncHabitReminder(habit) {
+  return enqueue(() => syncOne(habit));
+}
+
+async function syncOne(habit) {
   const Notifications = getNotifications();
   if (!Notifications) return false;
   if (!habit?.id) return false;
-  await cancelHabitReminder(habit.id);
+  await cancelStoredReminder(habit.id);
   const time = formatReminderTime(habit.reminderTime);
   if (!time || habit.isActive === false) return false;
 
@@ -170,7 +186,23 @@ export async function syncHabitReminder(habit) {
   return scheduleHabit(Notifications, habit, time, canRotate(habit, used, MAX_REMINDER_TRIGGERS));
 }
 
-export async function syncAllHabitReminders(habits) {
+/** Cancels habit notifications the stored ids no longer know about. */
+async function cancelUntrackedReminders(Notifications) {
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+  await Promise.all(
+    scheduled
+      .filter((request) => request.content?.data?.habitId != null)
+      .map((request) =>
+        Notifications.cancelScheduledNotificationAsync(request.identifier).catch(() => undefined),
+      ),
+  );
+}
+
+export function syncAllHabitReminders(habits) {
+  return enqueue(() => syncEvery(habits));
+}
+
+async function syncEvery(habits) {
   if (!Array.isArray(habits)) return;
   const Notifications = getNotifications();
   if (!Notifications) return;
@@ -182,13 +214,14 @@ export async function syncAllHabitReminders(habits) {
       .filter((key) => key.startsWith(NOTIFICATION_KEY_PREFIX))
       .map((key) => key.slice(NOTIFICATION_KEY_PREFIX.length))
       .filter((habitId) => !activeIds.has(habitId));
-    await Promise.all(staleIds.map((habitId) => cancelHabitReminder(habitId)));
+    await Promise.all(staleIds.map((habitId) => cancelStoredReminder(habitId)));
   } catch {
     // Ignore storage read errors when cleaning stale keys.
   }
 
   // Reschedule from scratch so the whole set follows one plan (rotation vs fallback).
-  await Promise.all(habits.map((habit) => cancelHabitReminder(habit.id).catch(() => undefined)));
+  await Promise.all(habits.map((habit) => cancelStoredReminder(habit.id).catch(() => undefined)));
+  await cancelUntrackedReminders(Notifications);
   const plan = planAllReminders(habits, formatReminderTime);
   if (plan.triggers.length === 0) return;
   const permission = await Notifications.getPermissionsAsync().catch(() => null);
